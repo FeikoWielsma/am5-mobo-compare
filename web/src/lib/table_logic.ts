@@ -164,15 +164,9 @@ export function matchesGranularColor(mobo: any, theme: string): boolean {
   }
 }
 
-/**
- * Check if a motherboard is a back-connect design (ASUS BTF, MSI Project Zero, Gigabyte Stealth).
- */
+/** Match the back-connect form factors exposed by the Form Factor column filter. */
 export function matchesBackConnect(mobo: any): boolean {
-  const mod = String(mobo?.model || '').toLowerCase();
-  const notes = String(mobo?.typed?.notes_details || mobo?.specs?.Notes?.Details || '').toLowerCase();
-  return ['btf', 'project zero', 'stealth'].some(
-    (w) => mod.includes(w) || notes.includes(w)
-  );
+  return ['ATX-B', 'μ-ATX-B'].includes(String(mobo?.form_factor || '').trim());
 }
 
 /**

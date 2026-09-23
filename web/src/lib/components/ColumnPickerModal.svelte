@@ -40,7 +40,9 @@
     structure = defaultStructure,
     activeColumnKeys = [],
     isOpen = false,
+    replaceColumnKey = null,
     onAdd,
+    onReplace,
     onRemove,
     onClose
   }: {
@@ -48,7 +50,9 @@
     structure?: any[];
     activeColumnKeys: string[];
     isOpen: boolean;
+    replaceColumnKey?: string | null;
     onAdd: (feature: FeatureItem) => void;
+    onReplace?: (feature: FeatureItem) => void;
     onRemove?: (key: string) => void;
     onClose: () => void;
   } = $props();
@@ -272,6 +276,11 @@
   }
 
   function handleToggleFeature(leaf: TreeLeaf) {
+    if (replaceColumnKey) {
+      if (activeColumnKeys.includes(leaf.key)) return;
+      onReplace?.({ key: leaf.key, name: leaf.name, category: leaf.path, full_label: leaf.path });
+      return;
+    }
     const isAdded = activeColumnKeys.includes(leaf.key);
     if (isAdded) {
       if (onRemove) {
@@ -316,13 +325,15 @@
             </div>
             <div>
               <h5 class="modal-title fw-bold mb-0 text-white d-flex align-items-center gap-2">
-                Add Specification Columns
+                {replaceColumnKey ? 'Replace Specification Column' : 'Add Specification Columns'}
                 <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fs-6 fw-normal">
                   {totalAllLeaves} Total Specs
                 </span>
               </h5>
               <div class="text-secondary small mt-1">
-                Browse every motherboard specification organized by the original Excel tree structure.
+                {replaceColumnKey
+                  ? 'Choose a different specification for this column. Its position will stay the same.'
+                  : 'Browse every motherboard specification organized by the original Excel tree structure.'}
               </div>
             </div>
           </div>
@@ -538,7 +549,7 @@
                                       role="button"
                                       tabindex="0"
                                       onkeydown={(e) => e.key === 'Enter' && handleToggleFeature(leaf)}
-                                      title={leaf.path}
+                                      title={activeColumnKeys.includes(leaf.key) && replaceColumnKey ? 'Already shown in the table' : leaf.path}
                                     >
                                       <div class="text-truncate flex-grow-1 pe-1">
                                         <div class="fw-medium text-truncate" style="font-size: 0.84rem;">
@@ -552,7 +563,7 @@
                                       <div class="flex-shrink-0">
                                         {#if isAdded}
                                           <span class="badge bg-primary text-white px-2 py-1 shadow-sm" style="font-size: 0.72rem;">
-                                            <i class="bi bi-check2"></i> Added
+                                            <i class="bi bi-check2"></i> {replaceColumnKey === leaf.key ? 'Current' : 'Added'}
                                           </span>
                                         {:else}
                                           <button
@@ -564,7 +575,7 @@
                                               handleToggleFeature(leaf);
                                             }}
                                           >
-                                            <i class="bi bi-plus"></i> Add
+                                            <i class="bi bi-{replaceColumnKey ? 'arrow-left-right' : 'plus'}"></i> {replaceColumnKey ? 'Replace' : 'Add'}
                                           </button>
                                         {/if}
                                       </div>

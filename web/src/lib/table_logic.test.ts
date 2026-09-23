@@ -269,14 +269,19 @@ describe('Aesthetic and Build-Theme Smart Filters', () => {
     expect(matchesQuickFilters(whiteBoard, { blackTheme: true })).toBe(false);
   });
 
-  it('matches back-connect BTF and Project Zero boards', () => {
-    const btf = { model: 'TUF GAMING B650-BTF WIFI' };
-    const pz = { model: 'B650M PROJECT ZERO' };
-    const standard = { model: 'B650 GAMING PLUS WIFI' };
+  it('matches the back-connect form factors shown by the column filter', () => {
+    const boards = [
+      { model: 'TUF GAMING B850-BTF WIFI', form_factor: 'ATX-B' },
+      { model: 'PRO B850M-A WIFI PZ', form_factor: 'μ-ATX-B' },
+      { model: 'NITRO+ PhantomLink', form_factor: 'ATX', typed: { notes_details: 'Asus BTF GPU compatible' } },
+      { model: 'B650 GAMING PLUS WIFI', form_factor: 'ATX' }
+    ];
 
-    expect(matchesQuickFilters(btf, { backConnect: true })).toBe(true);
-    expect(matchesQuickFilters(pz, { backConnect: true })).toBe(true);
-    expect(matchesQuickFilters(standard, { backConnect: true })).toBe(false);
+    const fromQuickFilter = boards.filter((board) => matchesQuickFilters(board, { backConnect: true }));
+    const fromColumnFilter = filterMobos(boards, {
+      filters: { form_factor: new Set(['ATX-B', 'μ-ATX-B']) }
+    });
+    expect(fromQuickFilter).toEqual(fromColumnFilter);
   });
 
   it('matches 2-DIMM memory overclocking motherboards', () => {
@@ -326,4 +331,3 @@ describe('Aesthetic and Build-Theme Smart Filters', () => {
     expect(matchesQuickFilters(limeTomahawk, { colorTheme: 'black_lime' })).toBe(true);
   });
 });
-

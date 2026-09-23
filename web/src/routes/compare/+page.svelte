@@ -536,12 +536,12 @@
   {:else}
     <!-- Side-by-Side Comparison Table -->
     <div class="table-responsive border border-secondary rounded shadow-sm compare-table-container">
-      <table class="table table-dark table-hover table-bordered align-middle mb-0 small">
+      <table class="table table-dark table-hover table-bordered align-middle mb-0 small" style="--board-count: {comparedBoards.length};">
         <!-- Sticky Board Headers -->
         <thead class="table-dark align-top border-bottom border-secondary">
           <tr>
             <th style="width: 200px; min-width: 170px; max-width: 220px;" class="bg-black text-secondary text-uppercase py-3 ps-3 sticky-col-header">
-              Specification
+              <span class="d-none d-md-inline">Specification</span><span class="d-md-none">Spec</span>
             </th>
             {#each comparedBoards as board, i (board.id)}
               {@const typed = board.typed || {}}
@@ -1114,6 +1114,66 @@
   }
   .compare-table-container {
     -webkit-overflow-scrolling: touch;
+  }
+  @media (max-width: 767.98px) {
+    .compare-table-container {
+      --spec-width: 90px;
+      --board-width: 125px;
+    }
+    .compare-table-container table {
+      table-layout: fixed;
+      width: calc(var(--spec-width) + var(--board-count) * var(--board-width));
+    }
+    .compare-table-container thead tr > th:first-child,
+    .row-label {
+      width: var(--spec-width) !important;
+      min-width: var(--spec-width) !important;
+      max-width: var(--spec-width) !important;
+      padding-left: 6px !important;
+      padding-right: 4px !important;
+      overflow-wrap: anywhere;
+      font-size: 11px;
+    }
+    .compare-table-container thead tr > th:not(:first-child) {
+      width: var(--board-width) !important;
+      min-width: var(--board-width) !important;
+      max-width: var(--board-width) !important;
+      padding-left: 4px !important;
+      padding-right: 4px !important;
+    }
+    .compare-table-container tbody td:not(.row-label) {
+      overflow-wrap: anywhere;
+      padding-left: 4px;
+      padding-right: 4px;
+    }
+    .compare-table-container tbody td ul {
+      min-width: 0 !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+    }
+    .compare-table-container tbody td .badge {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .compare-table-container thead img {
+      max-width: min(80px, calc(var(--board-width) - 12px));
+    }
+    .compare-table-container tbody img {
+      max-width: calc(var(--board-width) - 12px);
+    }
+  }
+  @media (max-width: 375px) {
+    .compare-table-container {
+      --spec-width: 80px;
+      --board-width: 115px;
+    }
+  }
+  @media (max-width: 340px) {
+    .compare-table-container {
+      --spec-width: 70px;
+      --board-width: 100px;
+    }
   }
   .hover-primary:hover {
     color: #0d6efd !important;

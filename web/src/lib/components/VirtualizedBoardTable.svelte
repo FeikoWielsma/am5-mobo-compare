@@ -30,6 +30,7 @@
     onFilterChange: (col: string, newSelected: Set<string>) => void;
     onResetFilters?: () => void;
     onRemoveDynamicColumn: (colId: string) => void;
+    onReplaceDynamicColumn: (colId: string) => void;
     onShowColumnPicker: () => void;
     onOpenDetail: (board: any) => void;
     onToggleDropdown: (colId: string) => void;
@@ -53,6 +54,7 @@
     onFilterChange,
     onResetFilters,
     onRemoveDynamicColumn,
+    onReplaceDynamicColumn,
     onShowColumnPicker,
     onOpenDetail,
     onToggleDropdown,
@@ -130,7 +132,7 @@
           </th>
 
           <!-- Image -->
-          <th style="width: 55px;" class="text-center">Image</th>
+          <th style="width: 55px;" class="text-center d-none d-md-table-cell">Image</th>
 
           <!-- Fixed: Brand & Model -->
           <th
@@ -155,7 +157,7 @@
 
           <!-- Fixed: Chipset -->
           <th
-            class="cursor-pointer th-sortable"
+            class="cursor-pointer th-sortable d-none d-md-table-cell"
             onclick={() => onToggleSort('chipset')}
             style="min-width: 105px;"
             title="Click to sort by Chipset"
@@ -176,7 +178,7 @@
 
           <!-- Fixed: Form Factor -->
           <th
-            class="cursor-pointer th-sortable"
+            class="cursor-pointer th-sortable d-none d-md-table-cell"
             onclick={() => onToggleSort('form_factor')}
             style="min-width: 105px;"
             title="Click to sort by Form Factor"
@@ -223,6 +225,19 @@
                   {/if}
                 </div>
 
+                <button
+                  type="button"
+                  class="btn btn-link text-info p-0 ms-1 opacity-75 hover-opacity-100 no-row-click"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    onReplaceDynamicColumn(col.id);
+                  }}
+                  title="Replace column '{col.label}'"
+                  aria-label="Replace column '{col.label}'"
+                >
+                  <i class="bi bi-arrow-left-right" style="font-size: 0.75rem;"></i>
+                </button>
+
                 <!-- Remove Column Button -->
                 <button
                   type="button"
@@ -261,7 +276,7 @@
         <tr class="filter-row bg-dark-subtle border-bottom border-secondary sticky-header-row-2">
           <!-- Sel & Image don't have filters -->
           <td></td>
-          <td></td>
+          <td class="d-none d-md-table-cell"></td>
 
           <!-- Board Brand Filter -->
           <td>
@@ -280,7 +295,7 @@
           </td>
 
           <!-- Chipset Filter -->
-          <td>
+          <td class="d-none d-md-table-cell">
             <ColumnFilterDropdown
               columnId="chipset"
               label="Chipset"
@@ -296,7 +311,7 @@
           </td>
 
           <!-- Form Factor Filter -->
-          <td>
+          <td class="d-none d-md-table-cell">
             <ColumnFilterDropdown
               columnId="form_factor"
               label="Form Factor"
@@ -401,7 +416,7 @@
               </td>
 
               <!-- Rear I/O Thumbnail -->
-              <td class="text-center p-1">
+              <td class="text-center p-1 d-none d-md-table-cell">
                 {#if thumb && (thumb.startsWith('/') || thumb.startsWith('http'))}
                   <a
                     href="/board/{board.id}"
@@ -441,18 +456,22 @@
                     {board.model}
                   </a>
                 </div>
-                <div class="brand-text">{board.brand}</div>
+                <div class="brand-text d-flex align-items-center gap-1">
+                  <span>{board.brand}</span>
+                  <span class="badge d-md-none {chipsetBadgeClass(board.chipset)}">{board.chipset}</span>
+                  <span class="badge d-md-none {formFactorBadgeClass(board.form_factor)}">{board.form_factor || '-'}</span>
+                </div>
               </td>
 
               <!-- Chipset Badge -->
-              <td>
+              <td class="d-none d-md-table-cell">
                 <span class="badge {chipsetBadgeClass(board.chipset)}">
                   {board.chipset}
                 </span>
               </td>
 
               <!-- Form Factor Badge -->
-              <td>
+              <td class="d-none d-md-table-cell">
                 <span class="badge {formFactorBadgeClass(board.form_factor)}">
                   {board.form_factor || '-'}
                 </span>

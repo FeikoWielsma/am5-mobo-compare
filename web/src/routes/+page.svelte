@@ -113,6 +113,7 @@
   // UI state
   let openDropdownId = $state<string | null>(null);
   let showColumnPicker = $state(false);
+  let replaceColumnId = $state<string | null>(null);
   let inspectingBoard = $state<any | null>(null);
   let rangePrice = $state<{ min: number | null; max: number | null }>({ min: null, max: null });
   let rangeM2 = $state<{ min: number | null; max: number | null }>({ min: null, max: null });
@@ -332,6 +333,28 @@
     saveStateToUrl();
   }
 
+  function openColumnPicker(colId: string | null = null) {
+    replaceColumnId = colId;
+    showColumnPicker = true;
+  }
+
+  function closeColumnPicker() {
+    showColumnPicker = false;
+    replaceColumnId = null;
+  }
+
+  function replaceDynamicColumn(feature: FeatureItem) {
+    const colId = replaceColumnId;
+    if (!colId || dynamicColumns.some((c) => c.key === feature.key && c.id !== colId)) return;
+    dynamicColumns = dynamicColumns.map((col) => col.id === colId
+      ? { ...col, key: feature.key, label: feature.name, category: feature.category }
+      : col);
+    columnFilters[colId] = new Set();
+    if (sortState.column === colId) sortState = { column: 'brand', direction: 'asc' };
+    closeColumnPicker();
+    saveStateToUrl();
+  }
+
   function removeDynamicColumn(colId: string) {
     dynamicColumns = dynamicColumns.filter((c) => c.id !== colId);
     delete columnFilters[colId];
@@ -390,7 +413,7 @@
         return;
       }
       if (inspectingBoard) closeDetail();
-      if (showColumnPicker) showColumnPicker = false;
+      if (showColumnPicker) closeColumnPicker();
       if (openDropdownId) openDropdownId = null;
       if (showColorDropdown) showColorDropdown = false;
     }
@@ -599,6 +622,15 @@
         {#if hasActiveFilters}
           <span class="badge bg-dark text-warning ms-1">Reset</span>
         {/if}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-info flex-shrink-0 text-nowrap d-md-none"
+        onclick={copyShareLink}
+        title="Copy shareable link with active filters and columns"
+      >
+        <i class="bi {shareCopied ? 'bi-check2' : 'bi-share'} me-1"></i>{shareCopied ? 'Copied!' : 'Share View'}
       </button>
 
       <button
@@ -969,7 +1001,7 @@
     </div>
 
     <!-- Compare Toolbar Buttons -->
-    <div class="col-12 col-md-7 d-flex flex-wrap align-items-center justify-content-md-end gap-1.5 gap-sm-2 toolbar-actions">
+    <div class="col-12 col-md-7 d-none d-md-flex flex-wrap align-items-center justify-content-md-end gap-1.5 gap-sm-2 toolbar-actions">
       <button
         type="button"
         class="btn btn-sm btn-outline-secondary py-1 px-2"
@@ -1012,7 +1044,7 @@
       <button
         type="button"
         class="btn btn-sm btn-outline-success py-1 px-2"
-        onclick={() => (showColumnPicker = true)}
+        onclick={() => openColumnPicker()}
         title="Add specification column to the table"
       >
         <i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Add Column</span>
@@ -1137,7 +1169,8 @@
     onFilterChange={handleFilterChange}
     onResetFilters={resetFilters}
     onRemoveDynamicColumn={removeDynamicColumn}
-    onShowColumnPicker={() => (showColumnPicker = true)}
+    onReplaceDynamicColumn={(id) => openColumnPicker(id)}
+    onShowColumnPicker={() => openColumnPicker()}
     onOpenDetail={openDetail}
     onToggleDropdown={(id) => (openDropdownId = openDropdownId === id ? null : id)}
     onCloseDropdown={() => (openDropdownId = null)}
@@ -1169,9 +1202,11 @@
   structure={structure}
   activeColumnKeys={activeColumnKeys}
   isOpen={showColumnPicker}
+  replaceColumnKey={dynamicColumns.find((c) => c.id === replaceColumnId)?.key || null}
   onAdd={addDynamicColumn}
+  onReplace={replaceDynamicColumn}
   onRemove={removeDynamicColumnByKey}
-  onClose={() => (showColumnPicker = false)}
+  onClose={closeColumnPicker}
 />
 
 <!-- Quick Detail Slide-out Drawer (Offcanvas Overlay) -->

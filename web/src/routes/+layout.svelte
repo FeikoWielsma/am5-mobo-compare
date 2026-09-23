@@ -79,15 +79,15 @@
     background-color: #121212 !important;
     color: #e0e0e0 !important;
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   .app-wrapper {
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
     min-height: 100dvh;
   }
   .main-content {
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 </style>

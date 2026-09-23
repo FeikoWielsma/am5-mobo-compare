@@ -83,7 +83,7 @@
   let hasFilter = $derived(selected.size > 0);
 </script>
 
-<div class="position-relative w-100 filter-dropdown-wrapper">
+<div class="position-relative w-100 filter-dropdown-wrapper" onclick={(e) => e.stopPropagation()} role="presentation">
   <button
     type="button"
     class="btn btn-sm w-100 d-flex align-items-center justify-content-between px-2 py-1 text-truncate {hasFilter
