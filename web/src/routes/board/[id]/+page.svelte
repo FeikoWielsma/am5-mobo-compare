@@ -2,11 +2,18 @@
   import { compareStore } from '$lib/stores/compare';
   import { parseNotesList, parseM2Generations, m2GenBadgeClass } from '$lib/table_logic';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
+  import SlotLayout from '$lib/components/SlotLayout.svelte';
+  import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
 
   let { data } = $props();
   let board = $derived(data.board);
   let simulatorOpen = $state(false);
   let selectedImg = $state<'board' | 'io'>('board');
+  let activeBoardImage = $state<{ src: string; boardName: string; kind: 'board' | 'io' } | null>(null);
+
+  function openBoardImage(src: string, boardName: string, kind: 'board' | 'io') {
+    activeBoardImage = { src, boardName, kind };
+  }
 </script>
 
 {#if !board}
@@ -108,20 +115,24 @@
                     Rear I/O Panel
                   </button>
                 </div>
-                <img
-                  src={selectedImg === 'board' ? boardImg : ioImg}
-                  alt={selectedImg === 'board' ? `${board.brand} ${board.model} PCB` : 'Rear I/O Panel'}
-                  class="img-fluid rounded"
-                  style="max-height: 200px; object-fit: contain;"
-                />
+                <button type="button" class="border-0 bg-transparent p-0" onclick={() => openBoardImage(selectedImg === 'board' ? boardImg : ioImg, `${board.brand} ${board.model}`, selectedImg)} title="Click to zoom image">
+                  <img
+                    src={selectedImg === 'board' ? boardImg : ioImg}
+                    alt={selectedImg === 'board' ? `${board.brand} ${board.model} PCB` : 'Rear I/O Panel'}
+                    class="img-fluid rounded"
+                    style="max-height: 200px; object-fit: contain;"
+                  />
+                </button>
               {:else}
                 <span class="text-secondary small d-block mb-1">{boardImg ? 'Motherboard PCB' : 'Rear I/O Panel'}</span>
-                <img
-                  src={boardImg || ioImg}
-                  alt="{board.brand} {board.model}"
-                  class="img-fluid rounded"
-                  style="max-height: 160px; object-fit: contain;"
-                />
+                <button type="button" class="border-0 bg-transparent p-0" onclick={() => openBoardImage(boardImg || ioImg, `${board.brand} ${board.model}`, boardImg ? 'board' : 'io')} title="Click to zoom image">
+                  <img
+                    src={boardImg || ioImg}
+                    alt="{board.brand} {board.model}"
+                    class="img-fluid rounded"
+                    style="max-height: 160px; object-fit: contain;"
+                  />
+                </button>
               {/if}
             </div>
           </div>
@@ -254,12 +265,7 @@
 
               <dt class="col-5 text-secondary">PCIe x16 Lanes</dt>
               <dd class="col-7">
-                {typed.pcie_x16_lanes || '-'}
-                {#if board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
-                  <span class="text-info cursor-help ms-1" title={board.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}>
-                    <i class="bi bi-info-circle-fill" style="font-size: 0.75rem;"></i>
-                  </span>
-                {/if}
+                {String(typed.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '')}
               </dd>
 
               <dt class="col-5 text-secondary">PCIe Bifurcation</dt>
@@ -280,22 +286,12 @@
               <dt class="col-5 text-secondary">Total PCIe Slots</dt>
               <dd class="col-7">
                 {typed.pcie_total_slots ?? '-'}
-                {#if board.specs?.Expansion?.['PCIe Slots']?.['Total Slot Count_comment']}
-                  <span class="text-info cursor-help ms-1" title="Physical Slot Layout (1–7): {board.specs.Expansion['PCIe Slots']['Total Slot Count_comment']}">
-                    <i class="bi bi-info-circle-fill" style="font-size: 0.75rem;"></i>
-                  </span>
-                {/if}
               </dd>
 
               {#if board.specs?.Expansion?.['PCIe Slots']?.['Total Slot Count_comment']}
-                <dt class="col-5 text-secondary">Slot Layout (1–7)</dt>
-                <dd class="col-7">
-                  <div
-                    class="font-monospace small text-light-emphasis py-1 px-2 rounded bg-black border border-secondary"
-                    title="Physical slot positions 1 to 7 (top to bottom). '-' denotes empty slot position."
-                  >
-                    {board.specs.Expansion['PCIe Slots']['Total Slot Count_comment']}
-                  </div>
+                <dt class="col-12 text-secondary">Slot Layout</dt>
+                <dd class="col-12">
+                  <SlotLayout value={board.specs.Expansion['PCIe Slots']['Total Slot Count_comment']} />
                 </dd>
               {/if}
 
@@ -374,3 +370,5 @@
 
   <LaneSharingSimulator {board} isOpen={simulatorOpen} onClose={() => (simulatorOpen = false)} />
 {/if}
+
+<BoardImageViewer image={activeBoardImage} onClose={() => (activeBoardImage = null)} />

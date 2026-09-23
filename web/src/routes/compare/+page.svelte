@@ -5,6 +5,8 @@
   import { parseNotesList, parseM2Generations, m2GenBadgeClass, matchesX8X8 } from '$lib/table_logic';
   import ExportModal from '$lib/components/ExportModal.svelte';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
+  import SlotLayout from '$lib/components/SlotLayout.svelte';
+  import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
 
   let { data } = $props();
   let allBoards = $derived(data.boards || []);
@@ -14,7 +16,7 @@
   let highlightDiffs = $state(true);
   let showExportModal = $state(false);
   let collapsedSections = $state<Set<string>>(new Set());
-  let activeModalImage = $state<{ src: string; title: string } | null>(null);
+  let activeModalImage = $state<{ src: string; boardName: string; kind: 'board' | 'io' } | null>(null);
   let activeSimulatorBoard = $state<any | null>(null);
 
   // Load persisted collapsed sections from localStorage
@@ -48,8 +50,8 @@
     }
   }
 
-  function openImageModal(src: string, title: string) {
-    activeModalImage = { src, title };
+  function openImageModal(src: string, boardName: string, kind: 'board' | 'io') {
+    activeModalImage = { src, boardName, kind };
   }
 
   function closeImageModal() {
@@ -159,7 +161,7 @@
       if (row.name === 'lan_controller') {
         return String(board.typed?.lan_controllers || board.specs?.General?.Networking?.Ethernet?.LAN || board.specs?._scorecard?.lan_text || '-');
       }
-      if (row.name === 'pcie_x16_electrical') return String(board.typed?.pcie_x16_lanes || board.specs?._scorecard?.pcie_x16_lanes || '-');
+      if (row.name === 'pcie_x16_electrical') return String(board.typed?.pcie_x16_lanes || board.specs?._scorecard?.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '');
       if (row.name === 'pcie_bifurcation') {
         const cmt =
           board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment'] ||
@@ -230,14 +232,7 @@
     if (!board) return '';
 
     if (row.kind === 'custom') {
-      if (row.name === 'pcie_total_slots' || row.name === 'pcie_slot_layout') {
-        const c =
-          board.specs?.Expansion?.['PCIe Slots']?.['Total Slot Count_comment'] ||
-          board.typed?.['Expansion|PCIe Slots|Total Slot Count_comment'] ||
-          '';
-        return c ? `Physical Slot Layout (1–7):\n${c}` : '';
-      }
-      if (row.name === 'pcie_x16_electrical' || row.name === 'pcie_bifurcation') {
+      if (row.name === 'pcie_bifurcation') {
         return (
           board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment'] ||
           board.typed?.['Expansion|PCIe Slots|Physical x16|Electrical Lanes_comment'] ||
@@ -343,7 +338,7 @@
     {
       id: 'pcie_x16',
       label: 'PCIe x16',
-      get: (b: any) => String(b.specs?._scorecard?.pcie_x16_lanes || b.typed?.pcie_x16_lanes || '-')
+      get: (b: any) => String(b.specs?._scorecard?.pcie_x16_lanes || b.typed?.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '')
     },
     {
       id: 'm2_slots',
@@ -550,10 +545,12 @@
             </th>
             {#each comparedBoards as board, i (board.id)}
               {@const typed = board.typed || {}}
-              {@const boardThumb = typed.board_image_thumb || typed.board_image || board.specs?.General?.['Board Image Thumb'] || board.specs?.General?.['Board Image']}
-              {@const ioThumb = board.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || typed.rear_io_image}
+              {@const boardFull = typed.board_image || board.specs?.General?.['Board Image']}
+              {@const ioFull = typed.rear_io_image || board.specs?.['Rear I/O']?.['Rear I/O Image']}
+              {@const boardThumb = typed.board_image_thumb || board.specs?.General?.['Board Image Thumb'] || boardFull}
+              {@const ioThumb = board.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || ioFull}
               {@const thumb = boardThumb || ioThumb}
-              {@const fullModalImg = typed.board_image || typed.rear_io_image || thumb}
+              {@const fullModalImg = boardThumb ? (boardFull || boardThumb) : (ioFull || ioThumb)}
               <th style="min-width: 175px; max-width: 220px;" class="text-center position-relative py-3 bg-black {baselineId === board.id ? 'border-warning shadow-sm' : ''}">
                 <!-- Move Column Left / Right Buttons -->
                 <div class="position-absolute top-0 start-0 m-1 d-flex gap-1">
@@ -592,17 +589,20 @@
                     <button
                       type="button"
                       class="p-0 border-0 bg-transparent cursor-pointer"
-                      onclick={() => openImageModal(fullModalImg, `${board.brand} ${board.model}`)}
+                      onclick={() => openImageModal(fullModalImg, `${board.brand} ${board.model}`, boardThumb ? 'board' : 'io')}
                       title={boardThumb ? 'Click to view Motherboard PCB' : 'Click to view Rear I/O panel'}
                     >
                       <img
                         src={thumb}
-                        alt="{board.brand} {board.model}"
+                        alt="{board.brand} {board.model} {boardThumb ? 'motherboard PCB' : 'rear I/O panel'}"
                         style="max-height: 54px; object-fit: contain;"
                         class="rounded bg-dark p-1 hover-zoom"
                       />
                     </button>
                   </div>
+                  {#if boardThumb && ioFull}
+                    <button type="button" class="btn btn-xs btn-outline-info py-0 mb-2" onclick={() => openImageModal(ioFull, `${board.brand} ${board.model}`, 'io')} title="Open Rear I/O image">Rear I/O image</button>
+                  {/if}
                 {:else}
                   <div class="mt-3"></div>
                 {/if}
@@ -821,17 +821,13 @@
                       {:else if scRow.id === 'pcie_x16'}
                         {@const sc = board.specs?._scorecard || {}}
                         {@const total = sc.pcie_x16_total ?? board.typed?.pcie_x16_total ?? '-'}
-                        {@const comment = sc.pcie_x16_comment}
                         {@const details = sc.pcie_x16_details || (board.typed?.pcie_x16_lanes ? [board.typed.pcie_x16_lanes] : [])}
                         <div>
                           <div class="fw-bold mb-1">
                             {total} Total
-                            {#if comment}
-                              <i class="bi bi-info-circle text-info ms-1" style="font-size: 0.8em; cursor: pointer;" title={comment}></i>
-                            {/if}
                           </div>
                           {#each details as detail}
-                            <div class="small text-secondary" style="white-space: nowrap;">{@html detail}</div>
+                            <div class="small text-secondary" style="white-space: nowrap;">{@html detail.replace(/\s*\(see note\)/gi, '')}</div>
                           {/each}
                         </div>
                       {:else if scRow.id === 'm2_slots'}
@@ -908,13 +904,13 @@
           {#if !hideIdentical || !isIdentical}
             <tr>
               <td class="text-light-emphasis ps-4 fw-medium border-secondary row-label">
-                <span>{@html row.label}</span>
+                <span>{@html row.name === 'pcie_slot_layout' ? 'Slot Layout' : row.label}</span>
               </td>
               {#each comparedBoards as board, i (board.id)}
                 {@const val = rowValues[i]}
                 {@const cmt = resolveComment(board, row)}
-                {@const status = highlightDiffs ? statuses[i] : null}
-                {@const baseDelta = baselineBoard && board.id !== baselineBoard.id ? computeBaselineDelta(row.label || row.name, val, resolveValue(baselineBoard, row)) : null}
+                {@const status = highlightDiffs && row.name !== 'pcie_slot_layout' ? statuses[i] : null}
+                {@const baseDelta = baselineBoard && board.id !== baselineBoard.id && row.name !== 'pcie_slot_layout' ? computeBaselineDelta(row.label || row.name, val, resolveValue(baselineBoard, row)) : null}
                 <td
                   class="text-center border-secondary position-relative"
                   style={status && status.isDiff ? `background-color: ${status.bgStyle}; border-left: ${status.borderStyle} !important;` : ''}
@@ -941,7 +937,7 @@
                       <button
                         type="button"
                         class="p-0 border-0 bg-transparent cursor-pointer"
-                        onclick={() => openImageModal(val, `${board.brand} ${board.model}`)}
+                        onclick={() => openImageModal(val, `${board.brand} ${board.model}`, 'io')}
                         title="Click to view full Rear I/O image"
                       >
                         <img src={val} alt="Rear I/O" style="max-height: 40px;" class="rounded hover-zoom" />
@@ -954,7 +950,7 @@
                       <button
                         type="button"
                         class="btn btn-xs btn-outline-info btn-sm py-0"
-                        onclick={() => openImageModal(val, `${board.brand} ${board.model}`)}
+                        onclick={() => openImageModal(val, `${board.brand} ${board.model}`, 'io')}
                         title="Click to view full Rear I/O image"
                       >
                         <i class="bi bi-card-image me-1"></i> View Image
@@ -1005,13 +1001,7 @@
                     {/if}
                   {:else if row.name === 'pcie_slot_layout'}
                     {#if val !== '-'}
-                      <div
-                        class="font-monospace small text-light-emphasis text-center py-1 px-2 rounded bg-black border border-secondary"
-                        style="font-size: 0.75rem; letter-spacing: 0.02em;"
-                        title="Physical slot positions 1 to 7 (top to bottom). '-' denotes empty slot position."
-                      >
-                        {val}
-                      </div>
+                      <SlotLayout value={val} compact />
                     {:else}
                       <span class="text-secondary">-</span>
                     {/if}
@@ -1089,55 +1079,7 @@
   onClose={() => (showExportModal = false)}
 />
 
-<!-- Rear I/O Image Modal Dialog -->
-{#if activeModalImage}
-  <button
-    type="button"
-    class="modal-backdrop fade show border-0"
-    style="z-index: 1060;"
-    onclick={closeImageModal}
-    aria-label="Close image modal"
-  ></button>
-
-  <div
-    class="modal fade show d-block"
-    tabindex="-1"
-    role="dialog"
-    style="z-index: 1065;"
-    onkeydown={(e) => e.key === 'Escape' && closeImageModal()}
-  >
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-      <div class="modal-content bg-dark text-light border border-secondary shadow-lg">
-        <div class="modal-header bg-black border-secondary py-3 px-4 d-flex align-items-center justify-content-between">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-card-image text-info fs-5"></i>
-            <h5 class="modal-title fw-bold text-white mb-0">Rear I/O Panel: {activeModalImage.title}</h5>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <a
-              href={activeModalImage.src}
-              target="_blank"
-              rel="noreferrer"
-              class="btn btn-sm btn-outline-info"
-              title="Open full-resolution image in new tab"
-            >
-              <i class="bi bi-box-arrow-up-right me-1"></i> Open Original
-            </a>
-            <button type="button" class="btn-close btn-close-white" onclick={closeImageModal} aria-label="Close"></button>
-          </div>
-        </div>
-        <div class="modal-body text-center p-4 bg-black d-flex align-items-center justify-content-center">
-          <img
-            src={activeModalImage.src}
-            alt={activeModalImage.title}
-            class="img-fluid rounded border border-secondary shadow"
-            style="max-height: 75vh; object-fit: contain;"
-          />
-        </div>
-      </div>
-    </div>
-  </div>
-{/if}
+<BoardImageViewer image={activeModalImage} onClose={closeImageModal} />
 
 <!-- Interactive PCIe Lane Sharing Simulator Dialog -->
 <LaneSharingSimulator

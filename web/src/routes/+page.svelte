@@ -27,6 +27,8 @@
   import VirtualizedBoardTable from '$lib/components/VirtualizedBoardTable.svelte';
   import NumericRangeFilter from '$lib/components/NumericRangeFilter.svelte';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
+  import SlotLayout from '$lib/components/SlotLayout.svelte';
+  import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
   import { parseSearchQuery, matchesQuery } from '$lib/utils/query_parser';
   import { analyzeLaneSharing } from '$lib/utils/bottleneck_analyzer';
 
@@ -119,6 +121,11 @@
   let showRangeFilters = $state(false);
   let activeSimulatorBoard = $state<any | null>(null);
   let selectedDrawerImg = $state<'board' | 'io'>('board');
+  let activeBoardImage = $state<{ src: string; boardName: string; kind: 'board' | 'io' } | null>(null);
+
+  function openBoardImage(src: string, boardName: string, kind: 'board' | 'io') {
+    activeBoardImage = { src, boardName, kind };
+  }
 
   let parsedSearch = $derived(parseSearchQuery(searchQuery));
 
@@ -369,6 +376,7 @@
   // Modal / Drawer inspect
   function openDetail(board: any) {
     inspectingBoard = board;
+    selectedDrawerImg = 'board';
   }
 
   function closeDetail() {
@@ -377,6 +385,10 @@
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
+      if (activeBoardImage) {
+        activeBoardImage = null;
+        return;
+      }
       if (inspectingBoard) closeDetail();
       if (showColumnPicker) showColumnPicker = false;
       if (openDropdownId) openDropdownId = null;
@@ -1170,7 +1182,6 @@
   {@const isSelected = $compareStore.includes(b.id)}
   {@const boardImg = typed.board_image || b.specs?.General?.['Board Image']}
   {@const ioImg = typed.rear_io_image || b.specs?.['Rear I/O']?.['Rear I/O Image']}
-  {@const fullImg = boardImg || ioImg}
 
   <button
     type="button"
@@ -1293,20 +1304,24 @@
                 Rear I/O Panel
               </button>
             </div>
-            <img
-              src={selectedDrawerImg === 'board' ? boardImg : ioImg}
-              alt={selectedDrawerImg === 'board' ? `${b.brand} ${b.model} PCB` : 'Rear I/O'}
-              class="img-fluid rounded"
-              style="max-height: 180px; object-fit: contain;"
-            />
+            <button type="button" class="border-0 bg-transparent p-0" onclick={() => openBoardImage(selectedDrawerImg === 'board' ? boardImg : ioImg, `${b.brand} ${b.model}`, selectedDrawerImg)} title="Click to zoom image">
+              <img
+                src={selectedDrawerImg === 'board' ? boardImg : ioImg}
+                alt={selectedDrawerImg === 'board' ? `${b.brand} ${b.model} PCB` : 'Rear I/O'}
+                class="img-fluid rounded"
+                style="max-height: 180px; object-fit: contain;"
+              />
+            </button>
           {:else}
             <span class="text-secondary small d-block mb-1">{boardImg ? 'Motherboard PCB' : 'Rear I/O Panel'}</span>
-            <img
-              src={boardImg || ioImg}
-              alt="{b.brand} {b.model}"
-              class="img-fluid rounded"
-              style="max-height: 140px; object-fit: contain;"
-            />
+            <button type="button" class="border-0 bg-transparent p-0" onclick={() => openBoardImage(boardImg || ioImg, `${b.brand} ${b.model}`, boardImg ? 'board' : 'io')} title="Click to zoom image">
+              <img
+                src={boardImg || ioImg}
+                alt="{b.brand} {b.model}"
+                class="img-fluid rounded"
+                style="max-height: 140px; object-fit: contain;"
+              />
+            </button>
           {/if}
         </div>
       {/if}
@@ -1427,12 +1442,7 @@
 
             <dt class="col-5 text-secondary">PCIe x16 Lanes</dt>
             <dd class="col-7">
-              {typed.pcie_x16_lanes || '-'}
-              {#if b.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
-                <span class="text-info cursor-help ms-1" title={b.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}>
-                  <i class="bi bi-info-circle-fill" style="font-size: 0.75rem;"></i>
-                </span>
-              {/if}
+              {String(typed.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '')}
             </dd>
 
             <dt class="col-5 text-secondary">PCIe Bifurcation</dt>
@@ -1453,22 +1463,12 @@
             <dt class="col-5 text-secondary">Total PCIe Slots</dt>
             <dd class="col-7">
               {typed.pcie_total_slots ?? '-'}
-              {#if b.specs?.Expansion?.['PCIe Slots']?.['Total Slot Count_comment']}
-                <span class="text-info cursor-help ms-1" title="Physical Slot Layout (1–7): {b.specs.Expansion['PCIe Slots']['Total Slot Count_comment']}">
-                  <i class="bi bi-info-circle-fill" style="font-size: 0.75rem;"></i>
-                </span>
-              {/if}
             </dd>
 
             {#if b.specs?.Expansion?.['PCIe Slots']?.['Total Slot Count_comment']}
-              <dt class="col-5 text-secondary">Slot Layout (1–7)</dt>
-              <dd class="col-7">
-                <div
-                  class="font-monospace small text-light-emphasis py-1 px-2 rounded bg-black border border-secondary"
-                  title="Physical slot positions 1 to 7 (top to bottom). '-' denotes empty slot position."
-                >
-                  {b.specs.Expansion['PCIe Slots']['Total Slot Count_comment']}
-                </div>
+              <dt class="col-12 text-secondary">Slot Layout</dt>
+              <dd class="col-12">
+                <SlotLayout value={b.specs.Expansion['PCIe Slots']['Total Slot Count_comment']} />
               </dd>
             {/if}
 
@@ -1573,6 +1573,8 @@
   isOpen={Boolean(activeSimulatorBoard)}
   onClose={() => (activeSimulatorBoard = null)}
 />
+
+<BoardImageViewer image={activeBoardImage} onClose={() => (activeBoardImage = null)} />
 
 <style>
   /* Quick Filter Chips Carousel */
