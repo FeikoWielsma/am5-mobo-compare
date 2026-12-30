@@ -195,6 +195,14 @@ export function matchesX8X8(mobo: any): boolean {
   return lanes.includes('x8') || lanes.includes('8x');
 }
 
+/** The x8/x8 support to show for a board, or '' when the sheet does not state any. */
+export function bifurcationLabel(mobo: any): string {
+  const comment = String(mobo?.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment'] || '');
+  if (/x8\/x8|\dx8,\s*\dx8/i.test(comment)) return 'x16/x0 or x8/x8';
+  if (/x8\/x4|\dx8,\s*\dx4/i.test(comment)) return 'x16/x0 or x8/x4';
+  return matchesX8X8(mobo) ? 'x8/x8 supported' : '';
+}
+
 /**
  * Free-text multi-word search over brand, chipset, model, and specs.
  * Every whitespace-separated word must appear (order-independent).

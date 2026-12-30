@@ -152,7 +152,9 @@ class MoboService:
             return []
             
         filtered_structure = []
-        excluded_names = {'Brand', 'Chipset', 'Model', 'Form Factor', 'Website', 'Rear I/O Image'}
+        excluded_names = {'Brand', 'Chipset', 'Model', 'Form Factor', 'Website', 'Rear I/O Image',
+                          # Colour-coded in the sheet, so there is no text to show
+                          'Lane sharing indicators'}
         # Specific known keys to exclude if they don't match by name for some reason
         excluded_keys = {
             'Brand', 

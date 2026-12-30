@@ -3,6 +3,7 @@
   import { compareStore } from '$lib/stores/compare';
   import {
     getNestedValue,
+    imageUrl,
     chipsetBadgeClass,
     formFactorBadgeClass,
     parseM2Generations,
@@ -407,7 +408,7 @@
           <!-- Visible Sliced Rows -->
           {#each visibleBoards as board (board.id)}
             {@const isSelected = $compareStore.includes(board.id)}
-            {@const thumb = board.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || board.typed?.rear_io_image}
+            {@const thumb = imageUrl(board.specs?.['Rear I/O Image Thumb'], board.typed?.rear_io_image)}
             <tr
               class="board-row cursor-pointer {isSelected ? 'table-active' : ''}"
               onclick={(e) => handleRowClick(e, board.id)}
@@ -526,6 +527,7 @@
                       onOpenDetail(board);
                     }}
                     title="Quick inspect specs without leaving directory"
+                    aria-label="Inspect {board.brand} {board.model}"
                   >
                     <i class="bi bi-eye"></i>
                   </a>
@@ -537,6 +539,7 @@
                       compareStore.toggle(board.id);
                     }}
                     title={isSelected ? 'Remove from compare' : 'Add to compare'}
+                    aria-label="{isSelected ? 'Remove' : 'Add'} {board.brand} {board.model} {isSelected ? 'from' : 'to'} compare"
                   >
                     <i class="bi {isSelected ? 'bi-check-lg' : 'bi-plus-lg'}"></i>
                   </button>

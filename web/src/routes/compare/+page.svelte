@@ -4,7 +4,7 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { compareStore } from '$lib/stores/compare';
-  import { parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel, matchesX8X8 } from '$lib/table_logic';
+  import { parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel, bifurcationLabel, imageUrl } from '$lib/table_logic';
   import ExportModal from '$lib/components/ExportModal.svelte';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
@@ -93,9 +93,12 @@
       .filter(Boolean)
   );
 
+  /** Ids of boards that exist; links can contain old or mistyped ones. */
+  const validIds = (): string[] => comparedBoards.map((b: any) => b.id);
+
   function removeBoard(id: string) {
     if (baselineId === id) baselineId = null;
-    setIds(selectedIds.filter((x: string) => x !== id));
+    setIds(validIds().filter((x) => x !== id));
   }
 
   // Only the names stay on screen while scrolling; the photos above them scroll away.
@@ -122,8 +125,8 @@
 
   function moveBoard(fromIndex: number, direction: -1 | 1) {
     const toIndex = fromIndex + direction;
-    if (toIndex < 0 || toIndex >= selectedIds.length) return;
-    const nextIds = [...selectedIds];
+    if (toIndex < 0 || toIndex >= comparedBoards.length) return;
+    const nextIds = validIds();
     const temp = nextIds[fromIndex];
     nextIds[fromIndex] = nextIds[toIndex];
     nextIds[toIndex] = temp;
@@ -152,11 +155,11 @@
 
   function addBoard(id: string) {
     if (selectedIds.includes(id)) return;
-    if (selectedIds.length >= 10) {
+    if (comparedBoards.length >= 10) {
       alert('You can compare a maximum of 10 motherboards at once.');
       return;
     }
-    setIds([...selectedIds, id]);
+    setIds([...validIds(), id]);
     addSearchQuery = '';
     showAddDropdown = false;
   }
@@ -179,20 +182,7 @@
         return String(board.typed?.lan_controllers || board.specs?.General?.Networking?.Ethernet?.LAN || board.specs?._scorecard?.lan_text || '-');
       }
       if (row.name === 'pcie_x16_electrical') return String(board.typed?.pcie_x16_lanes || board.specs?._scorecard?.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '');
-      if (row.name === 'pcie_bifurcation') {
-        const cmt =
-          board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment'] ||
-          board.typed?.['Expansion|PCIe Slots|Physical x16|Electrical Lanes_comment'] ||
-          '';
-        const lower = cmt.toLowerCase();
-        if (lower.includes('bifurcat') || lower.includes('x8/x8') || lower.includes('8x/8x') || matchesX8X8(board)) {
-          if (lower.includes('x16/x0 or x8/x8') || lower.includes('x8/x8')) {
-            return 'x16/x0 or x8/x8';
-          }
-          return 'x8/x8 Supported';
-        }
-        return '-';
-      }
+      if (row.name === 'pcie_bifurcation') return bifurcationLabel(board) || '-';
       if (row.name === 'pcie_x16_total') return String(board.typed?.pcie_x16_total ?? board.specs?._scorecard?.pcie_x16_total ?? '-');
       if (row.name === 'pcie_x1x4_electrical') return String(board.typed?.pcie_x1x4_lanes || '-');
       if (row.name === 'pcie_total_slots') return String(board.typed?.pcie_total_slots ?? '-');
@@ -454,7 +444,7 @@
             style="max-height: 340px; overflow-y: auto; z-index: 1050; width: min(340px, 95vw); left: 0;"
           >
             {#each searchMatches as mobo}
-              {@const thumb = mobo.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || mobo.typed?.rear_io_image}
+              {@const thumb = imageUrl(mobo.specs?.['Rear I/O Image Thumb'], mobo.typed?.rear_io_image)}
               <button
                 type="button"
                 class="dropdown-item d-flex align-items-center gap-2 p-2 rounded text-light hover-search-item cursor-pointer border-0 bg-transparent w-100"
@@ -564,7 +554,7 @@
               {@const boardFull = typed.board_image || board.specs?.General?.['Board Image']}
               {@const ioFull = typed.rear_io_image || board.specs?.['Rear I/O']?.['Rear I/O Image']}
               {@const boardThumb = typed.board_image_thumb || board.specs?.General?.['Board Image Thumb'] || boardFull}
-              {@const ioThumb = board.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || ioFull}
+              {@const ioThumb = imageUrl(board.specs?.['Rear I/O Image Thumb'], ioFull)}
               {@const thumb = boardThumb || ioThumb}
               {@const fullModalImg = boardThumb ? (boardFull || boardThumb) : (ioFull || ioThumb)}
               <th style="min-width: 175px; max-width: 220px;" class="text-center py-3 bg-black {baselineId === board.id ? 'border-warning shadow-sm' : ''}">
@@ -610,6 +600,7 @@
                       class="p-0 border-0 bg-transparent cursor-pointer"
                       onclick={() => openImageModal(fullModalImg, `${board.brand} ${board.model}`, boardThumb ? 'board' : 'io')}
                       title={boardThumb ? 'Click to view Motherboard PCB' : 'Click to view Rear I/O panel'}
+                      aria-label="View photo of {board.brand} {board.model}"
                     >
                       <img
                         src={thumb}
@@ -799,8 +790,8 @@
                       {:else if scRow.id === 'usb_rear'}
                         {@const sc = board.specs?._scorecard || {}}
                         {@const total = sc.usb_ports_total || board.typed?.usb_total || '-'}
-                        {@const aTotal = board.typed?.usba_total ?? (board.specs?.['Rear I/O']?.['USB']?.['Type-A Total']) ?? ''}
-                        {@const cTotal = board.typed?.usbc_total ?? (board.specs?.['Rear I/O']?.['USB']?.['Type-C Total']) ?? ''}
+                        {@const aTotal = board.typed?.usb_a_total ?? 0}
+                        {@const cTotal = board.typed?.usb_c_total ?? 0}
                         {@const usb = sc.usb_details || {}}
                         {@const typeA = usb.type_a || {}}
                         {@const typeC = usb.type_c || {}}

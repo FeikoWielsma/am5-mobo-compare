@@ -1,6 +1,6 @@
 <script lang="ts">
   import { compareStore } from '$lib/stores/compare';
-  import { chipsetBadgeClass, imageUrl, parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel } from '$lib/table_logic';
+  import { chipsetBadgeClass, bifurcationLabel, imageUrl, parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel } from '$lib/table_logic';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
@@ -270,16 +270,13 @@
 
               <dt class="col-5 text-secondary">PCIe Bifurcation</dt>
               <dd class="col-7">
-                {#if board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
-                  {@const bifCmt = board.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}
-                  <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle font-monospace fw-semibold">
-                    {bifCmt.toLowerCase().includes('x16/x0 or x8/x8') || bifCmt.toLowerCase().includes('x8/x8') ? 'x16/x0 or x8/x8' : 'x8/x8 Supported'}
-                  </span>
-                  <div class="small text-muted mt-1">{bifCmt}</div>
-                {:else if typed.pcie_x8_bifurcation}
-                  <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle font-monospace fw-semibold">x8/x8 Supported</span>
+                {#if bifurcationLabel(board)}
+                  <span class="badge speed">{bifurcationLabel(board)}</span>
                 {:else}
                   <span class="text-secondary">-</span>
+                {/if}
+                {#if board.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
+                  <div class="small text-secondary mt-1">{board.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}</div>
                 {/if}
               </dd>
 

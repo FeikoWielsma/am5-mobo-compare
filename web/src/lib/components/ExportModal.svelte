@@ -57,7 +57,7 @@
   let shareUrl = $state('');
 
   $effect(() => {
-    if (typeof window !== 'undefined') {
+    if (isOpen && boards && typeof window !== 'undefined') {
       shareUrl = window.location.href;
     }
   });
@@ -128,7 +128,7 @@
 
         <!-- Navigation Tabs -->
         <div class="bg-black px-4 pt-2 border-bottom border-secondary">
-          <ul class="nav nav-tabs border-bottom-0">
+          <ul class="nav nav-tabs border-bottom-0 flex-nowrap overflow-x-auto text-nowrap">
             <li class="nav-item">
               <button
                 type="button"

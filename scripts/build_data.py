@@ -108,9 +108,15 @@ def build_data(output_dir: str = "data", excel_path: str = EXCEL_FILE) -> tuple[
             "aliases": list(col.aliases),
         })
 
+    # `specs._typed` duplicates `typed`; the site only reads the latter.
+    slim = [
+        {**m, "specs": {k: v for k, v in m["specs"].items() if k != "_typed"}}
+        for m in motherboards
+    ]
+
     # 2. Build change report against previous boards.json
     change_report = generate_change_report(
-        current_boards=motherboards,
+        current_boards=slim,
         previous_boards_path=boards_path,
         excel_path=excel_path,
     )
@@ -150,11 +156,6 @@ def build_data(output_dir: str = "data", excel_path: str = EXCEL_FILE) -> tuple[
     }
 
     with open(boards_path, "w", encoding="utf-8") as f:
-        # `specs._typed` duplicates `typed`; the site only reads the latter.
-        slim = [
-            {**m, "specs": {k: v for k, v in m["specs"].items() if k != "_typed"}}
-            for m in motherboards
-        ]
         json.dump(slim, f, separators=(",", ":"), ensure_ascii=False)
 
     with open(schema_path, "w", encoding="utf-8") as f:

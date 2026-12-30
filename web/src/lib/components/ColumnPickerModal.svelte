@@ -162,7 +162,8 @@
 
       for (const subNode of catNode.children || []) {
         const subName: string = subNode.name || '';
-        if (subNode.key) {
+        // Some groups also carry a key of their own; their children are the real columns
+        if (subNode.key && !subNode.children?.length) {
           subcategories.push({
             name: subName,
             path: `${catName} > ${subName}`,

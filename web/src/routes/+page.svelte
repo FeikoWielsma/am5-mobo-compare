@@ -10,7 +10,7 @@
     sortMobos,
     availableValuesFor,
     sortFilterOptions,
-    chipsetBadgeClass,
+    chipsetBadgeClass, bifurcationLabel,
     imageUrl,
     formFactorBadgeClass,
     matchesX8X8,
@@ -282,7 +282,7 @@
       sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
     } else {
       sortState.column = col;
-      sortState.direction = col.includes('MSRP') || col.includes('price') ? 'desc' : 'asc';
+      sortState.direction = 'asc';
     }
     saveStateToUrl();
   }
@@ -1511,16 +1511,13 @@
 
             <dt class="col-5 text-secondary">PCIe Bifurcation</dt>
             <dd class="col-7">
-              {#if b.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
-                {@const bifCmt = b.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}
-                <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle font-monospace fw-semibold">
-                  {bifCmt.toLowerCase().includes('x16/x0 or x8/x8') || bifCmt.toLowerCase().includes('x8/x8') ? 'x16/x0 or x8/x8' : 'x8/x8 Supported'}
-                </span>
-                <div class="small text-muted mt-0.5">{bifCmt}</div>
-              {:else if matchesX8X8(b)}
-                <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle font-monospace fw-semibold">x8/x8 Supported</span>
+              {#if bifurcationLabel(b)}
+                <span class="badge speed">{bifurcationLabel(b)}</span>
               {:else}
                 <span class="text-secondary">-</span>
+              {/if}
+              {#if b.specs?.Expansion?.['PCIe Slots']?.['Physical x16']?.['Electrical Lanes_comment']}
+                <div class="small text-secondary mt-0.5">{b.specs.Expansion['PCIe Slots']['Physical x16']['Electrical Lanes_comment']}</div>
               {/if}
             </dd>
 

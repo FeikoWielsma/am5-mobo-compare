@@ -64,7 +64,7 @@ def generate_change_report(
     for bid in common_ids:
         curr_b = curr_by_id[bid]
         prev_b = prev_by_id[bid]
-        changes: dict[str, dict[str, Any]] = {}
+        changes: dict[str, Any] = {}
 
         # Compare keys
         all_keys = set(curr_b.keys()) | set(prev_b.keys())
@@ -74,7 +74,15 @@ def generate_change_report(
             old_val = prev_b.get(k)
             new_val = curr_b.get(k)
             if old_val != new_val:
-                changes[k] = {"old": old_val, "new": new_val}
+                if k == "specs":
+                    # The raw sheet tree; `typed` below names the fields that changed
+                    changes[k] = "changed"
+                elif isinstance(old_val, dict) and isinstance(new_val, dict):
+                    for field in sorted(set(old_val) | set(new_val)):
+                        if old_val.get(field) != new_val.get(field):
+                            changes[f"{k}.{field}"] = {"old": old_val.get(field), "new": new_val.get(field)}
+                else:
+                    changes[k] = {"old": old_val, "new": new_val}
 
         if changes:
             modified.append({

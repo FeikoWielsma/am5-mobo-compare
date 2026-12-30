@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterMobos, matchesQuickFilters, sortMobos } from '../table_logic';
+import { bifurcationLabel, filterMobos, matchesQuickFilters, sortMobos } from '../table_logic';
 import { matchesQuery, parseSearchQuery, unknownTerms } from './query_parser';
 
 const board = (id: string, typed: object, rest: object = {}) => ({ id, brand: 'MSI', model: id, chipset: 'B850', specs: {}, typed, ...rest });
@@ -44,4 +44,13 @@ it('sorts boards without a value last in both directions', () => {
   const order = (direction: 'asc' | 'desc') => sortMobos(all, { column: 'dyn1', direction }, keys).map((b) => b.id);
   expect(order('asc')).toEqual(['Cheap', 'Dear', 'Unpriced']);
   expect(order('desc')).toEqual(['Dear', 'Cheap', 'Unpriced']);
+});
+
+it('names the bifurcation the sheet states, and none for unrelated lane notes', () => {
+  const lanes = (comment: string, pcie_x16_lanes = '5x16') =>
+    bifurcationLabel({ typed: { pcie_x16_lanes }, specs: { Expansion: { 'PCIe Slots': { 'Physical x16': { 'Electrical Lanes_comment': comment } } } } });
+  expect(lanes('Bifurcates to x16/x0 or x8/x8')).toBe('x16/x0 or x8/x8');
+  expect(lanes('Bifurcates to 5x8, 5x4', '5x16,5x8')).toBe('x16/x0 or x8/x4');
+  expect(lanes('', '5x16,5x8')).toBe('x8/x8 supported');
+  expect(lanes('4x16 prior to BIOS ver 4.6G', '4x16')).toBe('');
 });

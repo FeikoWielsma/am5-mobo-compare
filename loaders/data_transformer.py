@@ -369,7 +369,7 @@ def extract_scorecard(record):
                  score = 4
              elif "post" in v_lower and "code" in v_lower:
                  score = 3
-             elif "debug" in v_lower and "led" in v_lower:
+             elif ("debug" in v_lower or "post" in v_lower) and "led" in v_lower:
                  score = 2
              elif "power" in v_lower and "led" in v_lower:
                  score = 1
