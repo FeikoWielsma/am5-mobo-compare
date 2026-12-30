@@ -316,5 +316,8 @@ h3,
   .form-control-sm { min-height: 36px; }
   .btn-xs,
   .btn.p-0 { min-height: 32px; min-width: 32px; }
-  .form-check-input:not([role='switch']) { width: 1.4em; height: 1.4em; }
+  a.btn { display: inline-flex; gap: 0.3em; align-items: center; justify-content: center; }
+  .form-check-input:not(.form-switch *) { width: 1.4em; height: 1.4em; }
+  /* Room for the taller move and remove buttons above the photo */
+  .compare-table-container thead th { padding-top: 44px !important; }
 }
