@@ -321,3 +321,9 @@ h3,
   /* Room for the taller move and remove buttons above the photo */
   .compare-table-container thead th { padding-top: 44px !important; }
 }
+
+/* Lets the default columns fit a 1280px window */
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  #moboTable th,
+  #moboTable td { padding-inline: 0.3rem; }
+}
