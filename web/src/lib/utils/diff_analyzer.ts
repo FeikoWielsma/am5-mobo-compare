@@ -191,6 +191,15 @@ export function parseSpecScore(raw: unknown, fieldName: string = ''): ParsedSpec
     }
   }
 
+  // USB-C front header (e.g. "1*20g 1*10g"): total bandwidth, not header count
+  if (fName.includes('usb-c header')) {
+    const headers = [...text.matchAll(/(\d+)\*(\d+)g/gi)];
+    if (headers.length) {
+      const score = headers.reduce((sum, [, count, speed]) => sum + Number(count) * Number(speed), 0);
+      return { text, score, isNumeric: true, isEmpty: false };
+    }
+  }
+
   // 8. Diagnostics / Debug rank
   if (fName.includes('debug') || fName.includes('diag') || fName.includes('flash')) {
     const lower = text.toLowerCase();

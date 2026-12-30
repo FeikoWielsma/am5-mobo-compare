@@ -107,6 +107,10 @@ describe('diff_analyzer', () => {
     });
 
     it('scores Diagnostic features hierarchically', () => {
+      const usb = (v: string) => parseSpecScore(v, 'USB-C Header').score;
+      expect(usb('1*20g')).toBeGreaterThan(usb('1*10g'));
+      expect(usb('1*20g 1*10g')).toBeGreaterThan(usb('1*20g'));
+
       const lcd = parseSpecScore('LCD Display, BIOS Flash', 'Diagnostic & Flash');
       const leds = parseSpecScore('Debug LEDs', 'Diagnostic & Flash');
       const post = parseSpecScore('POST Code', 'Diagnostic & Flash');

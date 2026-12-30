@@ -12,6 +12,7 @@ COPY services/ services/
 COPY scripts/build_data.py scripts/build_data.py
 COPY scripts/resolve_lfs_workbook.py scripts/resolve_lfs_workbook.py
 COPY static/img/boards/ static/img/boards/
+COPY static/img/icons/ static/img/icons/
 COPY pyproject.toml ./
 RUN mkdir -p web/static web/src/lib/data \
     && python scripts/resolve_lfs_workbook.py \

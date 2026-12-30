@@ -601,14 +601,14 @@
                     </button>
                   </div>
                   {#if boardThumb && ioFull}
-                    <button type="button" class="btn btn-xs btn-outline-info py-0 mb-2" onclick={() => openImageModal(ioFull, `${board.brand} ${board.model}`, 'io')} title="Open Rear I/O image">Rear I/O image</button>
+                    <button type="button" class="btn btn-xs btn-outline-info px-2 py-0 mb-2" style="font-size: 0.68rem;" onclick={() => openImageModal(ioFull, `${board.brand} ${board.model}`, 'io')} title="Open Rear I/O image">Rear I/O image</button>
                   {/if}
                 {:else}
                   <div class="mt-3"></div>
                 {/if}
 
                 <div class="fw-semibold text-uppercase" style="color: #cbd5e1; font-size: 0.8rem; letter-spacing: 0.04em;">{board.brand}</div>
-                <div class="fw-bold fs-6 text-light text-truncate" title={board.model}>
+                <div class="fw-bold fs-6 text-light board-name">
                   <a href="/board/{board.id}" class="text-decoration-none text-light hover-primary">
                     {board.model}
                   </a>
@@ -770,15 +770,14 @@
                         </div>
                       {:else if scRow.id === 'usbc_header'}
                         {@const val = String(board.specs?._scorecard?.usbc_header || board.typed?.usbc_internal_header || '-')}
-                        {#if val && val.includes('*')}
-                          {@const parts = val.split('*')}
-                          {@const count = parts[0]}
-                          {@const speed = parts[1].toUpperCase()}
+                        {@const headers = [...val.matchAll(/(\d+)\*(\S+)/g)]}
+                        {#each headers as [, count, rawSpeed]}
+                          {@const speed = rawSpeed.toUpperCase()}
                           {@const badgeColor = speed.includes('40G') ? 'bg-warning text-dark' : (speed.includes('20G') ? 'bg-success' : (speed.includes('10G') ? 'bg-primary' : (speed.includes('5G') ? 'bg-info text-dark' : 'bg-secondary')))}
-                          <span>{count}x <span class="badge {badgeColor}">{speed}</span></span>
+                          <span class="d-inline-block mx-1">{count}x <span class="badge {badgeColor}">{speed}</span></span>
                         {:else}
                           <span>{val}</span>
-                        {/if}
+                        {/each}
                       {:else if scRow.id === 'usb_rear'}
                         {@const sc = board.specs?._scorecard || {}}
                         {@const total = sc.usb_ports_total || board.typed?.usb_total || '-'}
@@ -1089,6 +1088,11 @@
 />
 
 <style>
+  .board-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
   .sticky-col-header {
     position: sticky;
     left: 0;

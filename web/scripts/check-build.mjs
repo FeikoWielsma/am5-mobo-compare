@@ -31,5 +31,9 @@ for (const board of boards) {
   }
 }
 
+for (const icon of ['bios-flash', 'debug-lcd', 'debug-post', 'debug-led', 'debug-power']) {
+  assert.ok(existsSync(join(buildDir, 'img', 'icons', `${icon}.svg`)), `Missing icon: ${icon}.svg`);
+}
+
 assert.ok(boardPhotos > 0, 'No motherboard PCB photos were packaged');
 console.log(`Build assets verified: ${boards.length} boards, ${boardPhotos} PCB photos`);

@@ -323,14 +323,24 @@ def extract_scorecard(record):
             return 0
         try:
             return int(float(val))
-        except:
-            return 0
+        except (TypeError, ValueError):
+            # "3+8" is onboard + hub/accessory; "1 (NZXT)" is a count with a note
+            match = re.match(r'\d+(?:\s*\+\s*\d+)*', str(val).strip())
+            return sum(int(n) for n in re.findall(r'\d+', match.group())) if match else 0
 
     for k, v in record.items():
         k_lower = k.lower()
         if not v or v == '-':
             continue
-            
+
+        # Cell comments are only read by the fields listed here; for every other
+        # field a comment would overwrite the cell's actual value.
+        if k_lower.endswith("_comment") and not any(
+            field in k_lower
+            for field in ("phase config", "vrm (vcore)", "electrical lanes", "m.2 (m)")
+        ):
+            continue
+
         # Networking
         if "networking" in k_lower:
             if "lan" in k_lower and ("controller" in k_lower or "ethernet" in k_lower):
