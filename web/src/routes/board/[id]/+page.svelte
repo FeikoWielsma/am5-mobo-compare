@@ -1,13 +1,11 @@
 <script lang="ts">
   import { compareStore } from '$lib/stores/compare';
   import { chipsetBadgeClass, bifurcationLabel, imageUrl, parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel } from '$lib/table_logic';
-  import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
 
   let { data } = $props();
   let board = $derived(data.board);
-  let simulatorOpen = $state(false);
   let selectedImg = $state<'board' | 'io'>('board');
   let activeBoardImage = $state<{ src: string; boardName: string; kind: 'board' | 'io' } | null>(null);
 
@@ -58,14 +56,6 @@
             <i class="bi bi-layers-half me-1"></i> Compare ({$compareStore.length})
           </a>
         {/if}
-
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-info d-flex align-items-center gap-1"
-          onclick={() => (simulatorOpen = true)}
-        >
-          <i class="bi bi-diagram-3"></i> Simulate Lane Sharing
-        </button>
 
         {#if (typed.website_url || board.specs?.Links?.Website)?.startsWith('http')}
           <a
@@ -340,13 +330,6 @@
                   <i class="bi bi-info-circle text-info"></i>
                   <h2 class="h5 mb-0 text-light">Lane Sharing, Bifurcation & Notes</h2>
                 </div>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-info text-dark fw-semibold d-flex align-items-center gap-1"
-                  onclick={() => (simulatorOpen = true)}
-                >
-                  <i class="bi bi-diagram-3-fill"></i> Simulate Lanes
-                </button>
               </div>
               <div class="card-body">
                 <ul class="list-unstyled mb-0 d-flex flex-column gap-2 small">
@@ -365,7 +348,6 @@
     </div>
   </div>
 
-  <LaneSharingSimulator {board} isOpen={simulatorOpen} onClose={() => (simulatorOpen = false)} />
 {/if}
 
 <BoardImageViewer image={activeBoardImage} onClose={() => (activeBoardImage = null)} />

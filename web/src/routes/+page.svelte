@@ -29,7 +29,6 @@
   import ColumnPickerModal, { type FeatureItem } from '$lib/components/ColumnPickerModal.svelte';
   import VirtualizedBoardTable from '$lib/components/VirtualizedBoardTable.svelte';
   import NumericRangeFilter from '$lib/components/NumericRangeFilter.svelte';
-  import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
   import { parseSearchQuery, matchesQuery, unknownTerms } from '$lib/utils/query_parser';
@@ -124,7 +123,6 @@
   let rangeSata = $state<{ min: number | null; max: number | null }>({ min: null, max: null });
   let rangePhases = $state<{ min: number | null; max: number | null }>({ min: null, max: null });
   let showRangeFilters = $state(false);
-  let activeSimulatorBoard = $state<any | null>(null);
   let selectedDrawerImg = $state<'board' | 'io'>('board');
   let activeBoardImage = $state<{ src: string; boardName: string; kind: 'board' | 'io' } | null>(null);
 
@@ -1312,15 +1310,6 @@
             <i class="bi bi-box-arrow-up-right"></i> Official Page
           </a>
         {/if}
-
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-warning"
-          onclick={() => (activeSimulatorBoard = b)}
-          title="Open interactive PCIe Lane Sharing Simulator"
-        >
-          <i class="bi bi-diagram-3 me-1"></i> Simulate Lanes
-        </button>
       </div>
 
       <a
@@ -1581,14 +1570,6 @@
                 <h3 class="h6 mb-0 text-light">Lane Sharing & Bottlenecks</h3>
               </div>
               <div class="d-flex align-items-center gap-1.5">
-                <button
-                  type="button"
-                  class="btn btn-xs btn-outline-warning py-0 px-2"
-                  onclick={() => (activeSimulatorBoard = b)}
-                  title="Simulate lane allocations for this board"
-                >
-                  <i class="bi bi-diagram-3 me-1"></i>Simulate
-                </button>
                 <span class="badge {laneResult.summaryBadge.variant === 'danger' ? 'bg-danger' : laneResult.summaryBadge.variant === 'warning' ? 'bg-warning text-dark' : 'bg-success'}" style="font-size: 0.7rem;">
                   <i class="bi {laneResult.summaryBadge.icon} me-1"></i>
                   {laneResult.summaryBadge.text}
@@ -1627,13 +1608,6 @@
     </div>
   </div>
 {/if}
-
-<!-- Interactive PCIe Lane Sharing Simulator Dialog -->
-<LaneSharingSimulator
-  board={activeSimulatorBoard}
-  isOpen={Boolean(activeSimulatorBoard)}
-  onClose={() => (activeSimulatorBoard = null)}
-/>
 
 <BoardImageViewer image={activeBoardImage} onClose={() => (activeBoardImage = null)} />
 
