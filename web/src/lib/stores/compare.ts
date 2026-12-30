@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { currentId } from '$lib/utils/board_ids';
 
 const STORAGE_KEY = 'am5_compare_ids';
 
@@ -9,7 +10,7 @@ function createCompareStore() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) initial = parsed;
+        if (Array.isArray(parsed)) initial = parsed.map(currentId);
       }
     } catch {
       initial = [];

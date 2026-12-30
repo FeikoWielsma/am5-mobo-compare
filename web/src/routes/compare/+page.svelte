@@ -4,6 +4,7 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { compareStore } from '$lib/stores/compare';
+  import { currentId } from '$lib/utils/board_ids';
   import { parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel, bifurcationLabel, imageUrl } from '$lib/table_logic';
   import ExportModal from '$lib/components/ExportModal.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
@@ -61,7 +62,7 @@
   let explicitIds = $state<string[] | null>(null);
 
   // Someone else's link must not replace the visitor's own selection.
-  const linkedIds = browser ? (page.url.searchParams.get('ids') || '').split(',').filter(Boolean) : [];
+  const linkedIds = browser ? (page.url.searchParams.get('ids') || '').split(',').filter(Boolean).map(currentId) : [];
   const ownsSelection =
     !linkedIds.length || [...linkedIds].sort().join() === [...get(compareStore)].sort().join();
 
@@ -80,7 +81,7 @@
     if (!browser) return [];
     const param = page.url.searchParams.get('ids');
     if (param) {
-      return param.split(',').map(s => s.trim()).filter(Boolean);
+      return param.split(',').map(s => currentId(s.trim())).filter(Boolean);
     }
     return $compareStore;
   });

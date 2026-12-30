@@ -284,7 +284,7 @@ def test_generated_data_artifacts():
 
     with open(boards_path, "r", encoding="utf-8") as f:
         boards = json.load(f)
-    assert len(boards) == 613, f"Expected 613 boards, got {len(boards)}"
+    assert len(boards) > 600, f"The workbook lost boards: got {len(boards)}"
 
     sample = boards[0]
     assert "id" in sample

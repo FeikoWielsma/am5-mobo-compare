@@ -11,6 +11,10 @@ import os
 EXCEL_FILE = "AM5 Motherboards Sheet (X870_X670_B850_B650_B840_A620).xlsx"
 SHEETS_TO_LOAD = ['X870E', 'X670(E)', 'X870', 'B850', 'B650(E)', 'B840', 'A620(A)']
 
+# The sheet spells some brands two ways, which splits them in the brand filter.
+# Ids are made from the sheet's own spelling, so existing links keep working.
+BRAND_SPELLING = {'Jginyue': 'JGinyue'}
+
 # Header detection parameters
 MAX_HEADER_SCAN_ROWS = 25  # How many rows to scan looking for "Brand" marker row
 MAX_PARENT_ROWS = 12       # How far above leaf header to look for parent headers

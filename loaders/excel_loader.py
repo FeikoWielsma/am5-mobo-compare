@@ -17,7 +17,7 @@ import openpyxl
 import warnings
 import re
 
-from .config import EXCEL_FILE, SHEETS_TO_LOAD, SKIP_HEADER_PATTERNS
+from .config import BRAND_SPELLING, EXCEL_FILE, SHEETS_TO_LOAD, SKIP_HEADER_PATTERNS
 from .ids import make_mobo_id, assert_unique_ids
 from .header_parser import (
     find_leaf_header_row,
@@ -226,6 +226,7 @@ def load_data():
                 
                 # Extract identity fields
                 brand = clean_record.get('Brand', '')
+                brand = clean_record['Brand'] = BRAND_SPELLING.get(brand, brand)
                 model = clean_record.get('Model', '')
                 chipset = clean_record.get('Chipset', '')
                 

@@ -14,7 +14,7 @@
     }
   });
 
-  const totalBoards = $derived(buildMeta?.total_boards || 613);
+  const totalBoards = $derived(buildMeta?.total_boards || 0);
   const stats = $derived(buildMeta?.stats || { added_count: 0, removed_count: 0, modified_count: 0 });
   const addedList = $derived<any[]>(buildMeta?.added || []);
   const modifiedList = $derived<any[]>(buildMeta?.modified || []);
