@@ -52,185 +52,118 @@ export function isLowerBetter(fieldName: string): boolean {
   return clean.includes('msrp') || clean.includes('price') || clean.includes('cost');
 }
 
+/** VCore phases: "2x12+2+1" is 24, "16+2+1" is 16. */
+export function vcorePhases(text: string): number {
+  const m = text.match(/(?:(\d+)\s*x\s*)?(\d+)/i);
+  return m ? Number(m[1] ?? 1) * Number(m[2]) : 0;
+}
+
+/** Leading count, adding up split values such as "3+8" and "5(+2)". */
+export function parseCount(text: string): number {
+  const m = text.trim().match(/^\d+(?:\s*\(?\+\s*\d+\)?)*(?=\s|$)/);
+  return m ? [...m[0].matchAll(/\d+/g)].reduce((sum, n) => sum + Number(n[0]), 0) : NaN;
+}
+
+const LAN_SPEEDS: [RegExp, number][] = [
+  [/rtl8127|aqc113|aqc107/i, 10000],
+  [/rtl8126|aqc111|aqc114|e5000/i, 5000],
+  [/rtl8125|i-?22[56]-?v|e3100/i, 2500],
+  [/rtl8111|rtl8168|i21[0-9]/i, 1000]
+];
+
+/** Total speed of the listed controllers in Mbps; 0 when one of them is unknown. */
+export function lanSpeed(text: string): number {
+  let total = 0;
+  for (const part of text.split(/[,&+]/)) {
+    const chip = LAN_SPEEDS.find(([pattern]) => pattern.test(part));
+    const stated = part.match(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*G(?:b|bE)?\b/i);
+    const speed = chip ? chip[1] : stated ? Number(stated[1]) * 1000 : 0;
+    if (!speed) return 0;
+    total += speed * (/\(?(?:2x|x2)\)?/i.test(part) ? 2 : 1);
+  }
+  return total;
+}
+
+export function wifiGeneration(text: string): number {
+  if (/wi-?fi 7|802\.11be/i.test(text)) return 7;
+  if (/wi-?fi 6e/i.test(text)) return 6.5;
+  if (/wi-?fi 6|802\.11ax/i.test(text)) return 6;
+  if (/wi-?fi 5|802\.11ac/i.test(text)) return 5;
+  return 0;
+}
+
 /**
- * Parses spec text into a comparable numeric score and metadata.
+ * Score a value so cells in one row can be ranked. Values that have no
+ * objective order (codecs, colours, vendor names) are not numeric, so they
+ * are marked as different but never as best or lowest.
  */
 export function parseSpecScore(raw: unknown, fieldName: string = ''): ParsedSpec {
   const text = safeString(raw);
-  if (!text || text === '-' || text.toLowerCase() === 'none' || text.toLowerCase() === 'n/a') {
+  if (!text || ['-', 'none', 'n/a', '?', '.'].includes(text.toLowerCase())) {
     return { text: text || '-', score: -Infinity, isNumeric: false, isEmpty: true };
   }
 
-  const fName = fieldName.replace(/<[^>]+>/g, '').toLowerCase();
+  const ranked = (score: number): ParsedSpec =>
+    Number.isFinite(score) && score !== 0
+      ? { text, score, isNumeric: true, isEmpty: false }
+      : { text, score: 0, isNumeric: false, isEmpty: false };
 
-  // 1. Price / MSRP
-  if (isLowerBetter(fName)) {
-    const num = safeNumber(text, -Infinity);
-    return { text, score: num === -Infinity ? -Infinity : -num, isNumeric: num !== -Infinity, isEmpty: false };
+  const f = fieldName.replace(/<[^>]+>/g, '').toLowerCase();
+
+  if (isLowerBetter(f)) return ranked(-safeNumber(text, NaN));
+  if (/^lan\b|lan controller|ethernet/.test(f)) return ranked(lanSpeed(text));
+  if (/wireless|wi-?fi/.test(f)) return ranked(wifiGeneration(text));
+  if (/audio|codec|sound/.test(f) && !/jack/.test(f)) return ranked(NaN);
+
+  if (/vrm|vcore|mosfet|phase/.test(f) && !/fan/.test(f)) {
+    const amps = Number(text.match(/(\d+)\s*A\b/i)?.[1] || 0);
+    if (/phase/.test(f)) return ranked(vcorePhases(text));
+    if (/vcore|mosfet/.test(f)) return ranked(amps);
+    // The combined row ranks by current capacity, which needs both numbers.
+    return ranked(vcorePhases(text) * amps);
   }
 
-  // 2. LAN Controller speed scoring (supports multi-controller summing)
-  if (fName.includes('lan')) {
-    let speed = 0;
-    const lower = text.toLowerCase();
-    
-    // Check for controllers and speeds with strict boundaries
-    if (/(?:^|[^0-9.])10g(?:be)?/i.test(lower) || lower.includes('aqc113') || lower.includes('10000')) speed += 10000;
-    if (/(?:^|[^0-9.])5g(?:be)?/i.test(lower) || lower.includes('rtl8126') || lower.includes('aqc111') || lower.includes('5000')) speed += 5000;
-    if (/(?:^|[^0-9.])2\.5g(?:be)?/i.test(lower) || lower.includes('i225') || lower.includes('i226') || lower.includes('rtl8125') || lower.includes('2500')) speed += 2500;
-    if (/(?:^|[^0-9.])1g(?:be)?/i.test(lower) || lower.includes('rtl8111') || lower.includes('i219') || lower.includes('i211') || lower.includes('1000')) speed += 1000;
-    
-    if (speed > 0) {
-      return { text, score: speed, isNumeric: true, isEmpty: false };
-    }
+  if (/x16|electrical|lanes/.test(f) && /\d+x\d+/.test(text)) {
+    let score = 0;
+    [...text.matchAll(/(\d+)x(\d+)/g)].slice(0, 4).forEach((m, i) => {
+      score += (Number(m[1]) * 100 + Number(m[2])) * Math.pow(1000, 3 - i);
+    });
+    return ranked(score);
   }
 
-  // 3. Wireless (Wi-Fi generation & manufacturer bonus)
-  if (fName.includes('wireless') || fName.includes('wifi') || fName.includes('wi-fi')) {
-    let genScore = 0;
-    if (text.includes('Wi-Fi 7') || text.includes('WiFi 7') || text.includes('802.11be')) genScore = 7000;
-    else if (text.includes('Wi-Fi 6E') || text.includes('WiFi 6E') || text.includes('802.11axe')) genScore = 6000;
-    else if (text.includes('Wi-Fi 6') || text.includes('WiFi 6') || text.includes('802.11ax')) genScore = 5000;
-    else if (text.includes('Wi-Fi 5') || text.includes('WiFi 5') || text.includes('802.11ac')) genScore = 4000;
-    else if (text.includes('M.2')) genScore = 1000;
-
-    let mfgBonus = 100;
-    const lower = text.toLowerCase();
-    if (lower.includes('intel') || lower.includes('killer') || lower.includes('be200') || lower.includes('ax210') || lower.includes('ax211') || lower.includes('ax200')) mfgBonus = 500;
-    else if (lower.includes('qualcomm') || lower.includes('qcn') || lower.includes('ncm')) mfgBonus = 400;
-    else if (lower.includes('realtek') || lower.includes('rtl')) mfgBonus = 300;
-    else if (lower.includes('mediatek') || lower.includes('rz') || lower.includes('mt') || lower.includes('amd')) mfgBonus = 200;
-
-    if (genScore > 0) {
-      return { text, score: genScore + mfgBonus, isNumeric: true, isEmpty: false };
+  if (f.includes('m.2')) {
+    const lists = [...text.matchAll(/(\d+)\*(\d+)x(\d+)/g)];
+    if (lists.length) {
+      const slots = lists.reduce((sum, m) => sum + Number(m[1]), 0);
+      const bandwidth = lists.reduce((sum, m) => sum + Number(m[1]) * Math.pow(2, Number(m[2])) * Number(m[3]), 0);
+      return ranked(slots * 10000 + bandwidth);
     }
   }
 
-  // 4. VRM VCore (SPS > DrMOS > Discrete + Amperage)
-  if (fName.includes('vrm') || fName.includes('vcore') || fName.includes('mosfet')) {
-    let tier = 0;
-    if (text.includes('SPS')) tier = 2;
-    else if (text.includes('DrMOS')) tier = 1;
-
-    const ampMatch = text.match(/(\d+)\s*A/i);
-    const amps = ampMatch ? parseInt(ampMatch[1]) : 0;
-    const score = (tier * 1000) + amps;
-    if (score > 0) {
-      return { text, score, isNumeric: true, isEmpty: false };
-    }
-  }
-
-  // 5. Audio Solution
-  if (fName.includes('audio') || fName.includes('codec') || fName.includes('sound')) {
-    const lower = text.toLowerCase();
-    let audioScore = 0;
-    if (lower.includes('4082') || lower.includes('alc4082')) audioScore = 4200;
-    else if (lower.includes('4080') || lower.includes('alc4080')) audioScore = 4000;
-    else if (lower.includes('1220') || lower.includes('alc1220')) audioScore = 3200;
-    else if (lower.includes('1200') || lower.includes('alc1200')) audioScore = 2800;
-    else if (lower.includes('897') || lower.includes('alc897')) audioScore = 1500;
-    else if (lower.includes('892') || lower.includes('alc892')) audioScore = 1400;
-    
-    if (lower.includes('ess') || lower.includes('sabre') || lower.includes('dac')) {
-      audioScore += 500;
-    }
-    if (audioScore > 0) {
-      return { text, score: audioScore, isNumeric: true, isEmpty: false };
-    }
-  }
-
-  // 6. PCIe x16 Electrical slots
-  if (fName.includes('x16') || (fName.includes('pcie') && fName.includes('electrical'))) {
-    const slots = text.match(/(\d+)x(\d+)/g);
-    if (slots) {
-      let totalScore = 0;
-      const maxSlots = 4;
-      slots.slice(0, maxSlots).forEach((slot, index) => {
-        const parts = slot.match(/(\d+)x(\d+)/);
-        if (parts) {
-          const gen = parseInt(parts[1]);
-          const lanes = parseInt(parts[2]);
-          const slotScore = (gen * 100) + lanes;
-          const weight = Math.pow(1000, maxSlots - 1 - index);
-          totalScore += slotScore * weight;
-        }
-      });
-      if (totalScore > 0) {
-        return { text, score: totalScore, isNumeric: true, isEmpty: false };
-      }
-    }
-  }
-
-  // 7. M.2 Total Slots & Bandwidth (e.g. 2*5x4 2*4x4)
-  if (fName.includes('m.2')) {
-    const m2Regex = /(\d+)\*(\d+)x(\d+)/g;
-    let totalSlots = 0;
-    let bandwidth = 0;
-    let match: RegExpExecArray | null;
-    let found = false;
-
-    while ((match = m2Regex.exec(text)) !== null) {
-      found = true;
-      const count = parseInt(match[1]);
-      const gen = parseInt(match[2]);
-      const lanes = parseInt(match[3]);
-      totalSlots += count;
-      bandwidth += count * ((gen * 100) + lanes);
-    }
-
-    if (found) {
-      return { text, score: (totalSlots * 1000000) + bandwidth, isNumeric: true, isEmpty: false };
-    }
-
-    // "X(+Y)" format
-    const countMatch = text.match(/(\d+)\(\+(\d+)\)/);
-    if (countMatch) {
-      const onboard = parseInt(countMatch[1]);
-      const extra = parseInt(countMatch[2]);
-      return { text, score: ((onboard + extra) * 100) + onboard, isNumeric: true, isEmpty: false };
-    }
-  }
-
-  // USB-C front header (e.g. "1*20g 1*10g"): total bandwidth, not header count
-  if (fName.includes('usb-c header')) {
+  if (f.includes('usb-c header')) {
     const headers = [...text.matchAll(/(\d+)\*(\d+)g/gi)];
-    if (headers.length) {
-      const score = headers.reduce((sum, [, count, speed]) => sum + Number(count) * Number(speed), 0);
-      return { text, score, isNumeric: true, isEmpty: false };
-    }
+    return ranked(headers.reduce((sum, m) => sum + Number(m[1]) * Number(m[2]), 0));
   }
 
-  // 8. Diagnostics / Debug rank
-  if (fName.includes('debug') || fName.includes('diag') || fName.includes('flash')) {
+  // More power plugs is a requirement, not a win
+  if (/-pin/i.test(text)) return ranked(NaN);
+
+  if (/debug|diag|flash/.test(f)) {
     const lower = text.toLowerCase();
-    let dScore = 0;
-    if (lower.includes('lcd')) dScore += 20;
-    if (lower.includes('post code') || lower.includes('post')) dScore += 10;
-    if (lower.includes('debug led') || lower.includes('debug leds')) dScore += 6;
-    if (lower.includes('power led')) dScore += 2;
-    if (lower.includes('bios flash') || lower.includes('flash')) dScore += 5;
-    if (dScore > 0) return { text, score: dScore, isNumeric: true, isEmpty: false };
+    let score = 0;
+    if (lower.includes('lcd')) score += 20;
+    else if (lower.includes('post')) score += 10;
+    else if (lower.includes('debug led')) score += 6;
+    else if (lower.includes('power led')) score += 2;
+    if (lower.includes('flash')) score += 5;
+    return ranked(score);
   }
 
-  // 9. Scorecard Rating (e.g. "2421 / 100" or simple rating)
-  const ratingMatch = text.match(/^(\d+(?:\.\d+)?)\s*\/\s*\d+/);
-  if (ratingMatch) {
-    const score = parseFloat(ratingMatch[1]);
-    return { text, score, isNumeric: true, isEmpty: false };
-  }
+  const count = parseCount(text);
+  if (Number.isFinite(count)) return { text, score: count, isNumeric: true, isEmpty: false };
 
-  // 10. General Numeric extraction
-  const simpleInt = text.match(/^\d+$/);
-  if (simpleInt) {
-    return { text, score: parseInt(simpleInt[0]), isNumeric: true, isEmpty: false };
-  }
-
-  const firstNum = text.match(/(\d+(?:\.\d+)?)/);
-  if (firstNum && !text.includes('/') && !text.includes(':')) {
-    return { text, score: parseFloat(firstNum[1]), isNumeric: true, isEmpty: false };
-  }
-
-  return { text, score: 0, isNumeric: false, isEmpty: false };
+  const withUnit = text.match(/^(\d+(?:\.\d+)?)\s*(?:GB|MB|W)\b/i);
+  return ranked(withUnit ? Number(withUnit[1]) : NaN);
 }
 
 /**
@@ -248,7 +181,8 @@ export function analyzeRowCells(
 
   // If row is in ignored fields (notes, colors, release, etc.), never highlight
   if (isFieldIgnored(rowLabel)) {
-    return rawValues.map(() => ({ hasDiff: false, isDiff: false }));
+    const texts = new Set(rawValues.map((v) => (safeString(v) || '-').trim().toLowerCase()));
+    return rawValues.map(() => ({ hasDiff: texts.size > 1, isDiff: false }));
   }
 
   // Parse all values
@@ -332,8 +266,8 @@ export function analyzeRowCells(
             hasDiff: true,
             isDiff: true,
             isBest: true,
-            bgStyle: 'rgba(32, 201, 151, 0.14)',
-            borderStyle: '3px solid #20c997',
+            bgStyle: 'rgba(108, 200, 157, 0.11)',
+            borderStyle: '2px solid #6cc89d',
             badge: bestBadge
           };
         }
@@ -344,8 +278,8 @@ export function analyzeRowCells(
             hasDiff: true,
             isDiff: true,
             isWorst: true,
-            bgStyle: 'rgba(220, 53, 69, 0.12)',
-            borderStyle: '3px solid #dc3545',
+            bgStyle: 'rgba(238, 138, 134, 0.1)',
+            borderStyle: '2px solid #ee8a86',
             badge: worstBadge
           };
         }
@@ -355,8 +289,8 @@ export function analyzeRowCells(
           hasDiff: true,
           isDiff: true,
           isOutlier: true,
-          bgStyle: 'rgba(255, 193, 7, 0.12)',
-          borderStyle: '3px solid #ffc107'
+          bgStyle: 'rgba(255, 255, 255, 0.045)',
+          borderStyle: '2px solid #69727b'
         };
       }
 
@@ -368,8 +302,8 @@ export function analyzeRowCells(
         hasDiff: true,
         isDiff: true,
         isOutlier: true,
-        bgStyle: 'rgba(255, 193, 7, 0.12)',
-        borderStyle: '3px solid #ffc107'
+        bgStyle: 'rgba(255, 255, 255, 0.045)',
+        borderStyle: '2px solid #69727b'
       };
     });
   }
@@ -399,8 +333,8 @@ export function analyzeRowCells(
       hasDiff: true,
       isDiff: true,
       isOutlier: true,
-      bgStyle: 'rgba(255, 193, 7, 0.14)',
-      borderStyle: '3px solid #ffc107'
+      bgStyle: 'rgba(255, 255, 255, 0.045)',
+      borderStyle: '2px solid #69727b'
     };
   });
 }
@@ -455,11 +389,9 @@ export function computeBaselineDelta(
     fName.includes('sata');
 
   if (isCountField) {
-    const curIntMatch = curStr.match(/^(\d+)/);
-    const baseIntMatch = baseStr.match(/^(\d+)/);
-    if (curIntMatch && baseIntMatch) {
-      const curInt = parseInt(curIntMatch[1], 10);
-      const baseInt = parseInt(baseIntMatch[1], 10);
+    const curInt = parseCount(curStr);
+    const baseInt = parseCount(baseStr);
+    if (Number.isFinite(curInt) && Number.isFinite(baseInt)) {
       const diff = curInt - baseInt;
       if (diff !== 0) {
         const sign = diff > 0 ? `+${diff}` : `${diff}`;
@@ -494,8 +426,10 @@ export function computeBaselineDelta(
     const scoreDiff = curParsed.score - baseParsed.score;
     if (scoreDiff !== 0) {
       if (fName.includes('wireless') || fName.includes('wifi')) {
-        const curGen = curStr.includes('7') ? 'Wi-Fi 7' : (curStr.includes('6E') ? '6E' : '6');
-        const baseGen = baseStr.includes('7') ? 'Wi-Fi 7' : (baseStr.includes('6E') ? '6E' : '6');
+        const names: Record<string, string> = { '7': 'Wi-Fi 7', '6.5': 'Wi-Fi 6E', '6': 'Wi-Fi 6', '5': 'Wi-Fi 5' };
+        const label = (t: string) => names[String(wifiGeneration(t))];
+        const curGen = label(curStr);
+        const baseGen = label(baseStr);
         return {
           text: scoreDiff > 0 ? `Upgrade (${curGen} vs ${baseGen})` : `Downgrade (${curGen} vs ${baseGen})`,
           positive: scoreDiff > 0
@@ -507,15 +441,9 @@ export function computeBaselineDelta(
           positive: scoreDiff > 0
         };
       }
-      if (fName.includes('audio')) {
-        return {
-          text: scoreDiff > 0 ? 'Better Audio' : 'Basic Audio',
-          positive: scoreDiff > 0
-        };
-      }
       if (fName.includes('vrm') || fName.includes('vcore')) {
         return {
-          text: scoreDiff > 0 ? 'Heavier VRM' : 'Lighter VRM',
+          text: scoreDiff > 0 ? 'Stronger VRM' : 'Weaker VRM',
           positive: scoreDiff > 0
         };
       }

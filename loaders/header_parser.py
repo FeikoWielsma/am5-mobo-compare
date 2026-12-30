@@ -117,6 +117,16 @@ def should_skip_header(text, skip_patterns=None):
     return any(pattern.lower() in text_lower for pattern in skip_patterns)
 
 
+# The A620(A) sheet has merged header cells one column off, so two columns
+# land under the wrong parent. Map them to the path every other sheet uses.
+MISPLACED_HEADERS = {
+    'Video Outs|PCIe Slots|Physical x16|Electrical Lanes':
+        'Expansion|PCIe Slots|Physical x16|Electrical Lanes',
+    'Power|Fans and RGB|Fan/pump headers':
+        'Internal headers & features|Fans and RGB|Fan/pump headers',
+}
+
+
 def normalize_header_key(path_parts, leaf_name):
     """
     Build canonical key from path components.
@@ -142,7 +152,8 @@ def normalize_header_key(path_parts, leaf_name):
     """
     full_path = path_parts + [leaf_name]
     full_key = '|'.join(full_path)
-    
+    full_key = MISPLACED_HEADERS.get(full_key, full_key)
+
     # Special case: Identity columns should be flat
     if full_key in IDENTITY_COLUMNS:
         return full_key

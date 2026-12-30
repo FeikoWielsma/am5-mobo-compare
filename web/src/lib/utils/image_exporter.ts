@@ -21,7 +21,7 @@ export function renderComparisonCanvas(
   const totalWidth = paddingX * 2 + labelColWidth + boards.length * colWidth;
 
   const headerHeight = 76;
-  const boardHeaderHeight = 82;
+  const boardHeaderHeight = 100;
   const rowHeight = 44;
   const footerHeight = 46;
 
@@ -40,7 +40,7 @@ export function renderComparisonCanvas(
   ctx.scale(scale, scale);
 
   // Background
-  ctx.fillStyle = '#0d1117';
+  ctx.fillStyle = '#141618';
   ctx.fillRect(0, 0, totalWidth, totalHeight);
 
   // Outer border & card background
@@ -49,21 +49,21 @@ export function renderComparisonCanvas(
   const cardW = totalWidth - paddingX * 2;
   const cardH = totalHeight - paddingY * 2;
 
-  ctx.fillStyle = '#161b22';
+  ctx.fillStyle = '#1b1e21';
   roundRect(ctx, cardX, cardY, cardW, cardH, 12);
   ctx.fill();
 
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = '#2f343a';
   ctx.lineWidth = 1.5;
   roundRect(ctx, cardX, cardY, cardW, cardH, 12);
   ctx.stroke();
 
   // Top Banner
-  ctx.fillStyle = '#1c2128';
+  ctx.fillStyle = '#23272b';
   roundRectTop(ctx, cardX, cardY, cardW, headerHeight, 12);
   ctx.fill();
 
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = '#2f343a';
   ctx.beginPath();
   ctx.moveTo(cardX, cardY + headerHeight);
   ctx.lineTo(cardX + cardW, cardY + headerHeight);
@@ -88,7 +88,7 @@ export function renderComparisonCanvas(
 
   // Vertical divider between label column and first board
   const firstColDividerX = cardX + labelColWidth;
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = '#2f343a';
   ctx.beginPath();
   ctx.moveTo(firstColDividerX, startY);
   ctx.lineTo(firstColDividerX, startY + boardHeaderHeight + (rowsToRender.length * rowHeight));
@@ -100,7 +100,7 @@ export function renderComparisonCanvas(
 
     // Divider after each column except last
     if (index > 0) {
-      ctx.strokeStyle = '#30363d';
+      ctx.strokeStyle = '#2f343a';
       ctx.beginPath();
       ctx.moveTo(colX, startY);
       ctx.lineTo(colX, startY + boardHeaderHeight + (rowsToRender.length * rowHeight));
@@ -115,20 +115,20 @@ export function renderComparisonCanvas(
     // Model name
     ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillStyle = '#ffffff';
-    const modelText = truncateText(ctx, board.model || '', colWidth - 32);
-    ctx.fillText(modelText, colX + 16, startY + 48);
+    const lines = wrapText(ctx, board.model || '', colWidth - 32, 2);
+    lines.forEach((line, i) => ctx.fillText(line, colX + 16, startY + 48 + i * 18));
 
     // Badges (Chipset + Form Factor)
     const chipset = board.chipset || 'AM5';
     const ff = board.form_factor || 'ATX';
-    drawBadge(ctx, chipset, colX + 16, startY + 60, '#0d6efd', '#ffffff');
+    drawBadge(ctx, chipset, colX + 16, startY + 78, '#e39a68', '#21130a');
     const csWidth = ctx.measureText(chipset).width + 12;
-    drawBadge(ctx, ff, colX + 16 + csWidth + 6, startY + 60, '#334155', '#cbd5e1');
+    drawBadge(ctx, ff, colX + 16 + csWidth + 6, startY + 78, '#2f343a', '#cbd5e1');
   });
 
   // Divider below board headers
   const headerBottomY = startY + boardHeaderHeight;
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = '#2f343a';
   ctx.beginPath();
   ctx.moveTo(cardX, headerBottomY);
   ctx.lineTo(cardX + cardW, headerBottomY);
@@ -163,7 +163,7 @@ export function renderComparisonCanvas(
     currentY += rowHeight;
 
     // Horizontal divider
-    ctx.strokeStyle = '#21262d';
+    ctx.strokeStyle = '#2f343a';
     ctx.beginPath();
     ctx.moveTo(cardX, currentY);
     ctx.lineTo(cardX + cardW, currentY);
@@ -183,6 +183,23 @@ function cleanCellText(val: string): string {
   if (!val || val === '-') return '-';
   // Strip HTML tags and excessive whitespace
   return val.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/** Break text over at most `maxLines` lines; only the last one is shortened. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && lines.length < maxLines - 1 && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  lines.push(truncateText(ctx, line, maxWidth));
+  return lines;
 }
 
 function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {

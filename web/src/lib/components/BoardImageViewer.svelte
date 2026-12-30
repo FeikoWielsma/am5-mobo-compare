@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from '$lib/utils/modal';
   type BoardImage = { src: string; boardName: string; kind: 'board' | 'io' };
 
   let { image, onClose }: { image: BoardImage | null; onClose: () => void } = $props();
@@ -53,18 +54,11 @@
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-    }
     if (event.key === '+' || event.key === '=') setZoom(zoom + 0.25);
     if (event.key === '-') setZoom(zoom - 0.25);
     if (event.key === '0') reset();
   }
 
-  function focusViewer(node: HTMLElement) {
-    node.focus();
-  }
 
   $effect(() => {
     if (image) reset();
@@ -72,7 +66,7 @@
 </script>
 
 {#if image}
-  <div class="viewer" role="dialog" aria-modal="true" aria-label="{image.kind === 'board' ? 'Motherboard PCB' : 'Rear I/O Panel'}: {image.boardName}" onkeydown={onKeyDown} tabindex="-1" use:focusViewer>
+  <div class="viewer" role="dialog" aria-modal="true" aria-label="{image.kind === 'board' ? 'Motherboard PCB' : 'Rear I/O Panel'}: {image.boardName}" onkeydown={onKeyDown} tabindex="-1" use:modal={onClose}>
     <button type="button" class="backdrop" aria-label="Close image viewer" onclick={onClose}></button>
     <div class="panel">
       <div class="toolbar">

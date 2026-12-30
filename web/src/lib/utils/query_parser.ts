@@ -1,5 +1,6 @@
 import { safeString, safeNumber } from '../types';
-import { matchesX8X8 } from '../table_logic';
+import { matchesBackConnect, matchesBlackTheme, matchesWhiteTheme, matchesX8X8 } from '../table_logic';
+import { wifiGeneration } from './diff_analyzer';
 
 export type NumericComparator = '<' | '<=' | '>' | '>=' | '=' | '==';
 
@@ -61,7 +62,7 @@ function normalizeBoolKey(key: string): string {
   if (['flashback', 'bios_flash', 'bios_flashback'].includes(k)) return 'bios_flash';
   if (['clear_cmos', 'cmos'].includes(k)) return 'clear_cmos';
   if (['spdif', 'optical'].includes(k)) return 'spdif';
-  if (['post_code', 'debug_led'].includes(k)) return 'post_code';
+  if (['post_code', 'postcode'].includes(k)) return 'post_code';
   return k;
 }
 
@@ -220,6 +221,22 @@ export function parseSearchQuery(query: string): ParsedQuery {
   return result;
 }
 
+const KNOWN_KEYS = ['brand', 'chipset', 'form_factor', 'wifi', 'lan', 'model', 'audio', 'color'];
+const KNOWN_FLAGS = [
+  'bifurcation', 'usb4', 'wifi', 'ecc', 'pcie5', 'wifi7', 'backconnect',
+  'bios_flash', 'clear_cmos', 'spdif', 'post_code'
+];
+const KNOWN_NUMBERS = ['price', 'm2', 'sata', 'phases', 'ram', 'pcie', 'usb', 'rj45'];
+
+/** Structured terms the search does not understand. They are ignored, and shown to the user. */
+export function unknownTerms(parsed: ParsedQuery): string[] {
+  return [
+    ...parsed.numericFilters.filter((f) => !KNOWN_NUMBERS.includes(f.field)),
+    ...parsed.keyValueFilters.filter((f) => !KNOWN_KEYS.includes(f.key)),
+    ...parsed.booleanFilters.filter((f) => !KNOWN_FLAGS.includes(f.key))
+  ].map((f) => f.raw);
+}
+
 /**
  * Extracts numeric M.2 count from a motherboard record.
  */
@@ -301,6 +318,9 @@ function checkUsb4(board: any): boolean {
     return true;
   }
 
+  // Boards from the workbook always have a USB4 count; notes only matter without one.
+  if (board.typed && 'usb_c_usb4_40g' in board.typed) return false;
+
   const notes = safeString(board.typed?.notes_details ?? board.specs?.Notes?.Details ?? '').toLowerCase();
   if (notes.includes('without usb4') || notes.includes('no usb4')) return false;
   return notes.includes('usb4') || notes.includes('40gbps');
@@ -337,7 +357,7 @@ function checkWifi(board: any): boolean {
     board.specs?._scorecard?.wireless ??
     board.specs?.General?.Networking?.Wireless
   );
-  if (!wireless || wireless === '-' || wireless.toLowerCase() === 'no' || wireless.toLowerCase() === 'none') {
+  if (!wireless || wireless === '-' || wireless.toLowerCase() === 'no' || wireless.toLowerCase() === 'none' || /no card/i.test(wireless)) {
     return false;
   }
   return true;
@@ -406,9 +426,9 @@ export function matchesQuery(board: any, parsed: ParsedQuery): boolean {
     } else if (filter.field === 'usb') {
       const usb = safeNumber(board.typed?.usb_total ?? board.specs?._scorecard?.usb_ports_total, NaN);
       if (isNaN(usb) || !evaluateComparison(usb, filter.operator, filter.value)) return false;
-    } else {
-      const val = safeNumber(board[filter.field] ?? board.typed?.[filter.field], NaN);
-      if (isNaN(val) || !evaluateComparison(val, filter.operator, filter.value)) return false;
+    } else if (filter.field === 'rj45') {
+      const ports = safeNumber(board.typed?.rj45_ports, NaN);
+      if (isNaN(ports) || !evaluateComparison(ports, filter.operator, filter.value)) return false;
     }
   }
 
@@ -452,14 +472,9 @@ export function matchesQuery(board: any, parsed: ParsedQuery): boolean {
         board.specs?.General?.Networking?.Wireless
       ).toLowerCase();
 
-      if (target === '7') {
-        if (!wireless.includes('7') && !wireless.includes('wifi 7') && !wireless.includes('wi-fi 7') && !wireless.includes('802.11be')) {
-          return false;
-        }
-      } else if (target === '6e') {
-        if (!wireless.includes('6e') && !wireless.includes('6 e')) return false;
-      } else if (target === '6') {
-        if ((!wireless.includes('6') && !wireless.includes('802.11ax')) || wireless.includes('6e')) return false;
+      const generation = { '7': 7, '6e': 6.5, '6': 6, '5': 5 }[target];
+      if (generation) {
+        if (wifiGeneration(wireless) !== generation) return false;
       } else if (['no', 'none', '0'].includes(target)) {
         if (checkWifi(board)) return false;
       } else {
@@ -474,12 +489,12 @@ export function matchesQuery(board: any, parsed: ParsedQuery): boolean {
       const badges = board.specs?._scorecard?.lan_badges || [];
 
       if (target === '10g' || target === '10') {
-        const has10 = lan.includes('10g') || lan.includes('10 gb') || lan.includes('aqc113') || lan.includes('aqc107') ||
+        const has10 = lan.includes('10g') || lan.includes('10 gb') || lan.includes('aqc113') || lan.includes('aqc107') || lan.includes('rtl8127') ||
                       badges.some((b: any) => b.speed >= 10000 || b.label === '10G');
         if (!has10) return false;
       } else if (target === '5g' || target === '5') {
-        const has5 = lan.includes('5g') || lan.includes('rtl8126') || lan.includes('aqc111') ||
-                     badges.some((b: any) => b.speed >= 5000 || b.label === '5G');
+        const has5 = /(?:^|[^.\d])5g/.test(lan) || lan.includes('rtl8126') || lan.includes('aqc111') ||
+                     badges.some((b: any) => b.speed === 5000 || b.label === '5G');
         if (!has5) return false;
       } else if (target === '2.5g' || target === '2.5') {
         const has25 = lan.includes('2.5g') || lan.includes('rtl8125') || lan.includes('i225') || lan.includes('i226') ||
@@ -492,9 +507,20 @@ export function matchesQuery(board: any, parsed: ParsedQuery): boolean {
       } else {
         if (!lan.includes(target)) return false;
       }
-    } else {
-      const val = safeString(board[kv.key] ?? board.typed?.[kv.key]).toLowerCase();
-      if (!val.includes(target)) return false;
+    } else if (kv.key === 'model') {
+      if (!safeString(board.model).toLowerCase().includes(target)) return false;
+    } else if (kv.key === 'audio') {
+      if (!safeString(board.typed?.audio_codec).toLowerCase().includes(target)) return false;
+    } else if (kv.key === 'color') {
+      if (target === 'white' || target === 'silver') {
+        if (!matchesWhiteTheme(board)) return false;
+      } else if (target === 'black') {
+        if (!matchesBlackTheme(board)) return false;
+      } else {
+        const t = board.typed || {};
+        const colors = [t.heatsink_color_primary, t.heatsink_color_accent, t.pcb_color_primary, t.pcb_color_accent];
+        if (!colors.some((c) => safeString(c).toLowerCase().includes(target))) return false;
+      }
     }
   }
 
@@ -514,24 +540,23 @@ export function matchesQuery(board: any, parsed: ParsedQuery): boolean {
                     Boolean(board.specs?._scorecard?.pcie5_lanes);
       if (pcie5 !== bool.value) return false;
     } else if (bool.key === 'wifi7') {
-      const w7 = safeString(board.typed?.wireless).includes('7') ||
-                 safeString(board.specs?._scorecard?.wireless).includes('7');
+      const w7 = wifiGeneration(safeString(board.typed?.wireless ?? board.specs?._scorecard?.wireless)) === 7;
       if (w7 !== bool.value) return false;
     } else if (bool.key === 'backconnect') {
-      const btf = ['btf', 'project zero', 'stealth'].some((w) =>
-        safeString(board.model).toLowerCase().includes(w) ||
-        safeString(board.typed?.notes_details).toLowerCase().includes(w)
-      );
+      const btf = matchesBackConnect(board);
       if (btf !== bool.value) return false;
     } else if (bool.key === 'bios_flash') {
       const bf = Boolean(board.typed?.bios_flash_btn || board.specs?._scorecard?.bios_flash_btn);
       if (bf !== bool.value) return false;
     } else if (bool.key === 'clear_cmos') {
-      const cc = Boolean(board.typed?.clear_cmos_btn || board.specs?.General?.Buttons?.['Clear CMOS']);
+      const cc = Boolean(board.typed?.clear_cmos_btn);
       if (cc !== bool.value) return false;
     } else if (bool.key === 'spdif') {
       const sp = Boolean(board.typed?.spdif && board.typed.spdif !== '-' && board.typed.spdif !== '0');
       if (sp !== bool.value) return false;
+    } else if (bool.key === 'post_code') {
+      const code = (board.specs?._scorecard?.debug_score || 0) >= 3;
+      if (code !== bool.value) return false;
     }
   }
 

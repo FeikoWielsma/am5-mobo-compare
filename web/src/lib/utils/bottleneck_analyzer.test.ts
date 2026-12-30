@@ -42,8 +42,8 @@ describe('bottleneck_analyzer', () => {
     const result = analyzeLaneSharing(mobo);
     expect(result.hasGpuPenalty).toBe(false);
     expect(result.hasSharing).toBe(false);
-    expect(result.summaryBadge.variant).toBe('success');
-    expect(result.summaryBadge.text).toContain('No Sharing');
+    expect(result.summaryBadge.variant).toBe('secondary');
+    expect(result.summaryBadge.text).toBe('No sharing noted');
   });
 
   it('correctly handles ASRock X870E Taichi OCF without false GPU penalties or duplicate USB4 warnings', () => {
@@ -58,15 +58,24 @@ describe('bottleneck_analyzer', () => {
     expect(result.hasGpuPenalty).toBe(false);
     expect(result.hasSharing).toBe(true);
     expect(result.summaryBadge.variant).toBe('warning');
-    expect(result.summaryBadge.text).toBe('No GPU Penalty (Secondary Sharing)');
+    expect(result.summaryBadge.text).toBe('Some slots share lanes');
     // Verify no duplicates
     const usb4Warnings = result.warnings.filter((w) => w.type === 'usb4_shared');
     expect(usb4Warnings.length).toBe(1);
     // Verify slot disabled warning for PCIE1 and M2_3
     const slotWarnings = result.warnings.filter((w) => w.type === 'slot_disabled');
     expect(slotWarnings.length).toBe(1);
-    // Bifurcation is an expansion feature, not a bottleneck warning
-    const bifWarnings = result.warnings.filter((w) => w.type === 'bifurcation_feature');
-    expect(bifWarnings.length).toBe(0);
+  });
+
+  const badge = (notes: string) => analyzeLaneSharing({ typed: { notes_details: notes } }).summaryBadge.text;
+
+  it('only blames the GPU slot when the note says it runs at x8', () => {
+    expect(badge('- M.2_3 (4x4) shares bandwidth with PCIEX16(G4) (4x4); if both are occupied simultaneously, they both run at x2.')).toBe('Some slots share lanes');
+    expect(badge('- M2B_CPU (5x4) and M2C_CPU (5x4) share bandwidth with the PCIEX16 (5x16) slot. If either is in use, PCIEX16 runs at x8.')).toBe('GPU drops to x8 with M.2');
+    expect(badge('- PCIE x16_1 (5x16) shares bandwidth with M.2_1 (5x4); it will run at 5x8 if M.2_1 is occupied.')).toBe('GPU drops to x8 with M.2');
+  });
+
+  it('does not count slots that a Phoenix APU disables as sharing', () => {
+    expect(badge('- M.2_2 (4x4) is disabled with Phoenix 2 CPUs.')).toBe('No sharing noted');
   });
 });

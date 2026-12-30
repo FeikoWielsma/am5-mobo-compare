@@ -6,7 +6,7 @@
     chipsetBadgeClass,
     formFactorBadgeClass,
     parseM2Generations,
-    m2GenBadgeClass,
+    m2GenBadgeClass, m2GenLabel,
     type DynamicColumn,
     type SortState
   } from '$lib/table_logic';
@@ -102,6 +102,18 @@
   const visibleBoards = $derived(getVisibleSlice(boards, virtualWindow));
   const totalColCount = $derived(7 + dynamicColumns.length);
 
+  function ariaSort(col: string): 'ascending' | 'descending' | 'none' {
+    if (sortState.column !== col) return 'none';
+    return sortState.direction === 'asc' ? 'ascending' : 'descending';
+  }
+
+  function toggleCompare(e: Event, id: string) {
+    compareStore.toggle(id);
+    // The tenth-board limit can refuse the change; keep the box in step with the real selection.
+    const box = (e.currentTarget as HTMLElement).querySelector?.('input') ?? (e.currentTarget as HTMLInputElement);
+    if (box instanceof HTMLInputElement) box.checked = $compareStore.includes(id);
+  }
+
   function handleRowClick(e: MouseEvent, id: string) {
     const target = e.target as HTMLElement | null;
     if (target && target.closest('a, button, select, label, .dropdown-menu, .modal, .drawer')) {
@@ -122,7 +134,7 @@
   style="--tb-h: {toolbarHeight}px; --r1-h: {row1Height}px;"
 >
   <div class="table-responsive">
-    <table class="table table-dark table-hover table-striped align-middle mb-0 small" id="moboTable">
+    <table class="table table-dark table-hover align-middle mb-0 small" id="moboTable">
       <thead class="table-dark text-secondary user-select-none">
         <!-- Row 1: Column Headers with Clickable Sorting -->
         <tr class="border-bottom border-secondary sticky-header-row-1" bind:clientHeight={row1Height}>
@@ -132,17 +144,18 @@
           </th>
 
           <!-- Image -->
-          <th style="width: 55px;" class="text-center d-none d-md-table-cell">Image</th>
+          <th style="width: 92px; min-width: 92px;" class="text-center d-none d-md-table-cell">Rear I/O</th>
 
           <!-- Fixed: Brand & Model -->
           <th
             class="cursor-pointer th-sortable"
             onclick={() => onToggleSort('brand')}
-            style="min-width: 190px;"
+            aria-sort={ariaSort('brand')}
+            style="min-width: 180px;"
             title="Click to sort by Brand & Model"
           >
             <div class="d-flex align-items-center gap-1">
-              <span>Board</span>
+              <button type="button" class="sort-button">Board</button>
               {#if sortState.column === 'brand' || sortState.column === 'model'}
                 <i
                   class="bi bi-sort-{sortState.direction === 'asc'
@@ -159,11 +172,12 @@
           <th
             class="cursor-pointer th-sortable d-none d-md-table-cell"
             onclick={() => onToggleSort('chipset')}
-            style="min-width: 105px;"
+            aria-sort={ariaSort('chipset')}
+            style="min-width: 92px;"
             title="Click to sort by Chipset"
           >
             <div class="d-flex align-items-center gap-1">
-              <span>Chipset</span>
+              <button type="button" class="sort-button">Chipset</button>
               {#if sortState.column === 'chipset'}
                 <i
                   class="bi bi-sort-{sortState.direction === 'asc'
@@ -180,11 +194,12 @@
           <th
             class="cursor-pointer th-sortable d-none d-md-table-cell"
             onclick={() => onToggleSort('form_factor')}
-            style="min-width: 105px;"
+            aria-sort={ariaSort('form_factor')}
+            style="min-width: 92px;"
             title="Click to sort by Form Factor"
           >
             <div class="d-flex align-items-center gap-1">
-              <span>Form Factor</span>
+              <button type="button" class="sort-button">Form Factor</button>
               {#if sortState.column === 'form_factor'}
                 <i
                   class="bi bi-sort-{sortState.direction === 'asc'
@@ -201,7 +216,8 @@
           {#each dynamicColumns as col (col.id)}
             <th
               class="dynamic-th th-sortable cursor-pointer"
-              style="min-width: 155px;"
+              aria-sort={ariaSort(col.id)}
+              style="min-width: 138px;"
               title="{col.category ? col.category + ' > ' : ''}{col.label} (Click to sort)"
             >
               <div class="d-flex align-items-center justify-content-between gap-1">
@@ -410,8 +426,8 @@
                   class="form-check-input cursor-pointer"
                   checked={isSelected}
                   onclick={(e) => e.stopPropagation()}
-                  onchange={() => compareStore.toggle(board.id)}
-                  title="Toggle compare for {board.model}"
+                  onchange={(e) => toggleCompare(e, board.id)}
+                  aria-label="Compare {board.brand} {board.model}"
                 />
               </td>
 
@@ -431,7 +447,7 @@
                     <img
                       src={thumb}
                       alt="{board.brand} {board.model}"
-                      style="max-height: 34px; border-radius: 4px; object-fit: contain;"
+                      style="width: 78px; height: 34px; border-radius: 4px; object-fit: contain;"
                       loading="lazy"
                     />
                   </a>
@@ -482,11 +498,11 @@
                 {@const val = getNestedValue(board, col.key)}
                 <td class="text-light-emphasis small text-truncate" style="max-width: 220px;" title={val}>
                   {#if col.key.includes('Audio Codec') && val !== '-'}
-                    <span class="text-info">{val}</span>
+                    <span>{val}</span>
                   {:else if col.key.includes('Key M') && val !== '-'}
                     <div class="d-flex flex-wrap gap-1 font-monospace">
                       {#each parseM2Generations(val) as gen}
-                        <span class="badge {m2GenBadgeClass(gen)}" style="font-size: 0.72rem;">{gen}</span>
+                        <span class="badge {m2GenBadgeClass(gen)}" style="font-size: 0.72rem;">{m2GenLabel(gen)}</span>
                       {/each}
                     </div>
                   {:else}
@@ -542,6 +558,13 @@
 </div>
 
 <style>
+  .sort-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
   .cursor-pointer {
     cursor: pointer;
   }
@@ -550,27 +573,24 @@
     background-color: rgba(255, 255, 255, 0.05);
   }
   .hover-primary:hover {
-    color: #0d6efd !important;
+    color: var(--accent) !important;
     text-decoration: underline !important;
   }
   .brand-text {
-    color: #cbd5e1 !important;
+    color: var(--muted) !important;
     font-size: 0.82rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
   }
   .board-row:hover {
     background-color: rgba(255, 255, 255, 0.04) !important;
   }
   :global(.board-row.table-active > td) {
-    background-color: rgba(13, 110, 253, 0.22) !important;
-    color: #fff !important;
+    background-color: #2d2520 !important;
   }
   :global(.board-row.table-active > td:first-child) {
-    border-left: 4px solid #0d6efd !important;
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   :global(.board-row.table-active:hover > td) {
-    background-color: rgba(13, 110, 253, 0.3) !important;
+    background-color: #372c25 !important;
   }
 
   /* Desktop Sticky Headers */
@@ -579,17 +599,17 @@
       position: sticky;
       top: var(--tb-h, 48px);
       z-index: 1020;
-      background-color: #161b22 !important;
-      border-bottom: 1px solid #30363d !important;
-      box-shadow: inset 0 -1px 0 #30363d;
+      background-color: var(--ground) !important;
+      border-bottom: 1px solid var(--line) !important;
+      box-shadow: inset 0 -1px 0 var(--line);
     }
     :global(.sticky-header-row-2 td) {
       position: sticky;
       top: calc(var(--tb-h, 48px) + var(--r1-h, 43px) - 1px);
       z-index: 1019;
-      background-color: #1c2128 !important;
-      border-bottom: 2px solid #30363d !important;
-      box-shadow: inset 0 -2px 0 #30363d, 0 4px 8px rgba(0, 0, 0, 0.4);
+      background-color: var(--ground) !important;
+      border-bottom: 2px solid var(--line) !important;
+      box-shadow: 0 6px 10px -4px rgba(0, 0, 0, 0.5);
     }
     :global(.table-container),
     :global(.table-responsive) {

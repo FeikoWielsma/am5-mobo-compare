@@ -1,32 +1,31 @@
 <script lang="ts">
+  import '../app.css';
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { compareStore } from '$lib/stores/compare';
   import FreshnessBadge from '$lib/components/FreshnessBadge.svelte';
   let { data, children } = $props();
 
-  const version = $derived(data?.buildMeta?.schema_version ? `v${data.buildMeta.schema_version}` : 'v1.0');
+  onMount(() => document.getElementById('boot')?.remove());
 </script>
 
 <svelte:head>
   <title>AM5 Motherboard Comparison</title>
 </svelte:head>
 
-<div class="min-vh-100 d-flex flex-column bg-dark text-light app-wrapper">
+<div class="min-vh-100 d-flex flex-column app-wrapper">
   <!-- Top Navbar (Non-sticky: scrolls away so sticky search toolbar takes top position) -->
   <nav class="navbar navbar-dark bg-black border-bottom border-secondary px-2 px-sm-3 py-2">
     <div class="container-fluid px-1 px-sm-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
       <div class="d-flex align-items-center flex-wrap gap-1.5 gap-sm-2">
         <a class="navbar-brand d-flex align-items-center gap-1.5 gap-sm-2 fw-bold text-white mb-0 fs-6 fs-sm-5" href="/">
-          <i class="bi bi-cpu text-primary fs-5"></i>
+          <i class="bi bi-cpu text-primary fs-5" aria-hidden="true"></i>
           <span>AM5 DB</span>
         </a>
-        <span class="badge bg-secondary-subtle text-light-emphasis border border-secondary fw-normal d-none d-xs-inline" style="font-size: 0.72rem;">{version}</span>
-        <span class="text-secondary small d-none d-sm-inline">•</span>
-        <span class="text-secondary small d-none d-sm-inline">
-          Data by <a href="https://docs.google.com/spreadsheets/d/1NQHkDEcgDPm34Mns3C93K6SJoBnua-x9O-y_6hv8sPs" target="_blank" rel="noreferrer" class="text-info text-decoration-none fw-semibold">Thriplerex</a>
+                <span class="text-secondary small d-none d-sm-inline">
+          Data by <a href="https://docs.google.com/spreadsheets/d/1NQHkDEcgDPm34Mns3C93K6SJoBnua-x9O-y_6hv8sPs" target="_blank" rel="noreferrer" class="source-link">Thriplerex</a>
         </span>
         {#if data?.buildMeta}
-          <span class="text-secondary small d-none d-md-inline">•</span>
           <div class="d-none d-md-inline-flex align-items-center">
             <FreshnessBadge buildMeta={data.buildMeta} />
           </div>
@@ -67,27 +66,36 @@
 
   <!-- Main Content -->
   <main class="flex-grow-1 pb-4 main-content">
-    {@render children()}
+    {#if data.loadFailed}
+      <div class="container py-5">
+        <h1 class="h3">The board data did not load</h1>
+        <p class="text-secondary">Check your connection, then try again.</p>
+        <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Try again</button>
+      </div>
+    {:else}
+      {@render children()}
+    {/if}
   </main>
 </div>
 
 <style>
+  .source-link {
+    color: var(--ink-2);
+    text-underline-offset: 3px;
+  }
   :root {
     --app-nav-height: 56px;
   }
-  :global(body) {
-    background-color: #121212 !important;
-    color: #e0e0e0 !important;
-    max-width: 100vw;
-    overflow-x: clip;
-  }
   .app-wrapper {
-    max-width: 100vw;
-    overflow-x: clip;
     min-height: 100dvh;
   }
-  .main-content {
-    max-width: 100vw;
-    overflow-x: clip;
+  /* Wide tables scroll the page on desktop, which keeps their header sticky */
+  @media (max-width: 991.98px) {
+    :global(body),
+    .app-wrapper,
+    .main-content {
+      max-width: 100vw;
+      overflow-x: clip;
+    }
   }
 </style>

@@ -53,47 +53,40 @@ describe('diff_analyzer', () => {
       expect(dualLan.score).toBeGreaterThan(aqc10g.score);
     });
 
-    it('scores Wi-Fi generation and manufacturer tiers', () => {
+    it('ranks Wi-Fi by generation, not by vendor', () => {
       const wifi7intel = parseSpecScore('Intel BE200 (Wi-Fi 7)', 'Wireless Networking');
       const wifi7qual = parseSpecScore('Qualcomm QCNCM865 (Wi-Fi 7)', 'Wireless Networking');
       const wifi6e = parseSpecScore('AMD RZ608 (Wi-Fi 6E)', 'Wireless Networking');
       const wifi6 = parseSpecScore('Wi-Fi 6', 'Wireless Networking');
       const m2slotOnly = parseSpecScore('M.2 Key E (no card)', 'Wireless Networking');
 
-      expect(wifi7intel.score).toBeGreaterThan(wifi7qual.score);
+      expect(wifi7intel.score).toBe(wifi7qual.score);
       expect(wifi7qual.score).toBeGreaterThan(wifi6e.score);
       expect(wifi6e.score).toBeGreaterThan(wifi6.score);
       expect(wifi6.score).toBeGreaterThan(m2slotOnly.score);
     });
 
-    it('scores VRM VCore by tier (SPS > DrMOS > Discrete) and amperage', () => {
-      const sps110 = parseSpecScore('110A SPS', 'VRM (VCore)');
-      const sps80 = parseSpecScore('80A SPS', 'VRM (VCore)');
-      const drmos90 = parseSpecScore('90A DrMOS', 'VRM (VCore)');
-      const drmos50 = parseSpecScore('50A DrMOS', 'VRM (VCore)');
-      const discrete = parseSpecScore('1H/1L Discrete', 'VRM (VCore)');
-
-      expect(sps110.score).toBe(2110);
-      expect(sps80.score).toBe(2080);
-      expect(drmos90.score).toBe(1090);
-      expect(drmos50.score).toBe(1050);
-      expect(discrete.score).toBe(0);
-
-      expect(sps110.score).toBeGreaterThan(sps80.score);
-      expect(sps80.score).toBeGreaterThan(drmos90.score);
-      expect(drmos90.score).toBeGreaterThan(drmos50.score);
-      expect(drmos50.score).toBeGreaterThan(discrete.score);
+    it('ranks VRM by phases, amps, or both, depending on the row', () => {
+      const score = (v: string, row: string) => parseSpecScore(v, row).score;
+      expect(score('110A SPS', 'VRM (VCore)')).toBeGreaterThan(score('80A SPS', 'VRM (VCore)'));
+      expect(score('2x12+2+1', 'Phase Config')).toBe(24);
+      expect(score('2x12+2+1', 'Phase Config')).toBeGreaterThan(score('8+2+1', 'Phase Config'));
+      expect(score('2x12+2+1 (105A SPS)', 'VRM')).toBeGreaterThan(score('8+2+1 (110A SPS)', 'VRM'));
+      expect(parseSpecScore('1H/1L Discrete', 'VRM (VCore)').isNumeric).toBe(false);
     });
 
-    it('scores Audio solutions with codec tiers and DAC bonuses', () => {
-      const alc4082dac = parseSpecScore('Realtek ALC4082 + ESS SABRE DAC', 'Audio Solution');
-      const alc4080 = parseSpecScore('Realtek ALC4080', 'Audio Solution');
-      const alc1220 = parseSpecScore('Realtek ALC1220', 'Audio Solution');
-      const alc897 = parseSpecScore('Realtek ALC897', 'Audio Solution');
+    it('does not rank audio codecs', () => {
+      expect(parseSpecScore('ALC4082', 'Codec + DAC').isNumeric).toBe(false);
+      expect(analyzeRowCells('Codec + DAC', ['ALC4082', 'ESS9280AC+ ES9080 (2x)']).some((c) => c.badge)).toBe(false);
+    });
 
-      expect(alc4082dac.score).toBeGreaterThan(alc4080.score);
-      expect(alc4080.score).toBeGreaterThan(alc1220.score);
-      expect(alc1220.score).toBeGreaterThan(alc897.score);
+    it('adds up split counts and knows every LAN controller in the sheet', () => {
+      const score = (v: string, row: string) => parseSpecScore(v, row).score;
+      expect(score('3+8', 'Fan/Pump Headers')).toBe(11);
+      expect(score('6', 'Total M.2 (M)')).toBeGreaterThan(score('4(+1)', 'Total M.2 (M)'));
+      expect(parseSpecScore('1*8-pin', 'PCIe Power').isNumeric).toBe(false);
+      expect(score('(2x) Realtek RTL8127', 'LAN Controller')).toBe(20000);
+      expect(score('Realtek RTL8126 & Intel I-226V', 'LAN Controller')).toBe(7500);
     });
 
     it('scores M.2 slots by slot count and generation bandwidth', () => {
@@ -134,14 +127,14 @@ describe('diff_analyzer', () => {
       expect(result.every((r) => !r.hasDiff && !r.isDiff)).toBe(true);
     });
 
-    it('never highlights ignored fields even if they differ completely', () => {
+    it('never highlights ignored fields, but still reports that they differ', () => {
       const result = analyzeRowCells('Notes & Details', [
         'First board note details',
         'Second board has different lanes',
         'Third board with USB quirks'
       ]);
 
-      expect(result.every((r) => !r.hasDiff && !r.isDiff)).toBe(true);
+      expect(result.every((r) => r.hasDiff && !r.isDiff)).toBe(true);
     });
 
     it('leaves majority cells UNTOUCHED (isDiff: false) and only highlights the outlier/best cell', () => {
@@ -167,7 +160,7 @@ describe('diff_analyzer', () => {
       expect(result[2].isDiff).toBe(true);
       expect(result[2].isBest).toBe(true);
       expect(result[2].badge).toBe('Best');
-      expect(result[2].borderStyle).toBe('3px solid #20c997');
+      expect(result[2].borderStyle).toBe('2px solid #6cc89d');
     });
 
     it('correctly attributes Best (Lowest) and Worst (Highest) for Price/MSRP', () => {
@@ -207,7 +200,7 @@ describe('diff_analyzer', () => {
 
       expect(result[3].isDiff).toBe(true);
       expect(result[3].isOutlier).toBe(true);
-      expect(result[3].borderStyle).toBe('3px solid #ffc107');
+      expect(result[3].borderStyle).toBe('2px solid #69727b');
     });
 
     it('marks empty or missing values as isMissing', () => {

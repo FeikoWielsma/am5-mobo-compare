@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { replaceState } from '$app/navigation';
+  import { page } from '$app/state';
   import { compareStore } from '$lib/stores/compare';
   import {
     getNestedValue,
@@ -9,6 +11,7 @@
     availableValuesFor,
     sortFilterOptions,
     chipsetBadgeClass,
+    imageUrl,
     formFactorBadgeClass,
     matchesX8X8,
     matchesWhiteTheme,
@@ -18,7 +21,7 @@
     matchesTwoDimm,
     parseNotesList,
     parseM2Generations,
-    m2GenBadgeClass,
+    m2GenBadgeClass, m2GenLabel,
     type DynamicColumn,
     type SortState
   } from '$lib/table_logic';
@@ -29,8 +32,9 @@
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
-  import { parseSearchQuery, matchesQuery } from '$lib/utils/query_parser';
+  import { parseSearchQuery, matchesQuery, unknownTerms } from '$lib/utils/query_parser';
   import { analyzeLaneSharing } from '$lib/utils/bottleneck_analyzer';
+  import { modal } from '$lib/utils/modal';
 
   let { data } = $props();
   let boards = $derived(data.boards || []);
@@ -129,6 +133,29 @@
   }
 
   let parsedSearch = $derived(parseSearchQuery(searchQuery));
+  let ignoredTerms = $derived(unknownTerms(parsedSearch));
+  // Words go to the text search; "price<350" and "wifi:7" go to the query matcher.
+  let searchWords = $derived(parsedSearch.freeText.join(' '));
+
+  type Range = { min: number | null; max: number | null };
+  function inRange(value: number | null | undefined, range: Range): boolean {
+    if (range.min === null && range.max === null) return true;
+    if (value === null || value === undefined || Number.isNaN(value)) return false;
+    return (range.min === null || value >= range.min) && (range.max === null || value <= range.max);
+  }
+
+  // Boards left after the structured query and the range filters
+  let rangedBoards = $derived.by(() => {
+    const structured = { ...parsedSearch, freeText: [] };
+    return boards.filter(
+      (b: any) =>
+        matchesQuery(b, structured) &&
+        inRange(b.typed?.price_usd || null, rangePrice) &&
+        inRange(b.typed?.m2_total?.total, rangeM2) &&
+        inRange(b.typed?.sata_ports, rangeSata) &&
+        inRange(b.typed?.vrm_phases?.vcore_phases, rangePhases)
+    );
+  });
 
   let hasActiveRanges = $derived(
     rangePrice.min !== null || rangePrice.max !== null ||
@@ -184,8 +211,8 @@
     const cols = ['brand', 'chipset', 'form_factor', 'model', ...dynamicColumns.map((c) => c.id)];
 
     for (const col of cols) {
-      map[col] = availableValuesFor(boards, col, {
-        search: searchQuery,
+      map[col] = availableValuesFor(rangedBoards, col, {
+        search: searchWords,
         filters: columnFilters,
         dynamicKeys,
         quickFilters: {
@@ -207,8 +234,8 @@
   // Filtered and sorted boards
   let filteredBoards = $derived(
     sortMobos(
-      filterMobos(boards, {
-        search: searchQuery,
+      filterMobos(rangedBoards, {
+        search: searchWords,
         filters: columnFilters,
         dynamicKeys,
         quickFilters: {
@@ -222,33 +249,6 @@
           twoDimm: filterTwoDimm,
           colorTheme: selectedColorTheme
         }
-      }).filter((b) => {
-        // Evaluate parsed query (structured tokens)
-        if (!matchesQuery(b, parsedSearch)) return false;
-
-        // Evaluate numeric range filters
-        if (rangePrice.min !== null || rangePrice.max !== null) {
-          const price = Number(b.typed?.price_usd);
-          if (!price || isNaN(price)) return false;
-          if (rangePrice.min !== null && price < rangePrice.min) return false;
-          if (rangePrice.max !== null && price > rangePrice.max) return false;
-        }
-        if (rangeM2.min !== null || rangeM2.max !== null) {
-          const m2 = Number(b.typed?.m2_total?.raw ?? b.typed?.m2_m ?? b.specs?._scorecard?.m2_total ?? 0);
-          if (rangeM2.min !== null && m2 < rangeM2.min) return false;
-          if (rangeM2.max !== null && m2 > rangeM2.max) return false;
-        }
-        if (rangeSata.min !== null || rangeSata.max !== null) {
-          const sata = Number(b.typed?.sata_ports ?? 0);
-          if (rangeSata.min !== null && sata < rangeSata.min) return false;
-          if (rangeSata.max !== null && sata > rangeSata.max) return false;
-        }
-        if (rangePhases.min !== null || rangePhases.max !== null) {
-          const p = Number(b.typed?.vrm_phases?.vcore ?? 0);
-          if (rangePhases.min !== null && p < rangePhases.min) return false;
-          if (rangePhases.max !== null && p > rangePhases.max) return false;
-        }
-        return true;
       }),
       sortState,
       dynamicKeys
@@ -373,17 +373,6 @@
   }
 
   // Compare selection actions
-  function handleRowClick(e: MouseEvent, id: string) {
-    const target = e.target as HTMLElement | null;
-    if (target && target.closest('a, button, select, label, .dropdown-menu, .modal, .drawer')) {
-      return;
-    }
-    if (target && target.closest('input[type="checkbox"]')) {
-      return;
-    }
-    compareStore.toggle(id);
-  }
-
 
   function selectVisible() {
     const ids = filteredBoards.map((b: any) => b.id);
@@ -408,18 +397,18 @@
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      if (activeBoardImage) {
-        activeBoardImage = null;
-        return;
-      }
-      if (inspectingBoard) closeDetail();
-      if (showColumnPicker) closeColumnPicker();
       if (openDropdownId) openDropdownId = null;
       if (showColorDropdown) showColorDropdown = false;
     }
   }
 
   let shareCopied = $state(false);
+
+  /** Columns are numbered by position in the URL, because that is how they are restored. */
+  function urlColumn(col: string): string {
+    const index = dynamicColumns.findIndex((c) => c.id === col);
+    return index === -1 ? col : `dyn${index + 1}`;
+  }
 
   // URL state persistence (Human-readable parameters)
   function saveStateToUrl() {
@@ -443,24 +432,27 @@
       }
 
       if (sortState.column) {
-        params.set('sort', `${sortState.column}:${sortState.direction}`);
+        params.set('sort', `${urlColumn(sortState.column)}:${sortState.direction}`);
       }
 
-      if (dynamicColumns.length > 0) {
-        params.set('cols', dynamicColumns.map((c) => c.key).join(','));
-      }
+      params.set('cols', dynamicColumns.map((c) => c.key).join(','));
 
       for (const [col, set] of Object.entries(columnFilters)) {
-        if (set && set.size > 0) {
-          params.set(col, Array.from(set).join(','));
-        }
+        // One parameter per value: values such as "5x16,4x4" contain commas
+        for (const value of set || []) params.append(urlColumn(col), value);
+      }
+
+      for (const [name, range] of Object.entries({ price: rangePrice, m2: rangeM2, sata: rangeSata, phases: rangePhases })) {
+        if (range.min !== null) params.set(`${name}_min`, String(range.min));
+        if (range.max !== null) params.set(`${name}_max`, String(range.max));
       }
 
       const queryStr = params.toString();
       const newUrl = queryStr
         ? `${window.location.pathname}?${queryStr}`
         : window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
+      // SvelteKit keeps its scroll and history index here; replacing them breaks Back.
+      replaceState(newUrl, page.state);
     } catch (e) {
       // Ignored for SSR or bad state
     }
@@ -541,7 +533,7 @@
 
     // Dynamic columns from ?cols=key1,key2
     const colsParam = params.get('cols');
-    if (colsParam) {
+    if (colsParam !== null) {
       const keys = colsParam.split(',').map((k) => k.trim()).filter(Boolean);
       const restoredCols: DynamicColumn[] = [];
       keys.forEach((key, idx) => {
@@ -553,22 +545,29 @@
           category: feat ? feat.category : ''
         });
       });
-      if (restoredCols.length > 0) {
-        dynamicColumns = restoredCols;
-      }
+      dynamicColumns = restoredCols;
     }
 
     // Column faceted filters (e.g. ?chipset=B650,X670E &brand=ASRock)
-    const filterKeys = ['brand', 'chipset', 'model', 'form_factor'];
+    const filterKeys = ['brand', 'chipset', 'model', 'form_factor', ...dynamicColumns.map((c) => c.id)];
     filterKeys.forEach((key) => {
-      const val = params.get(key);
-      if (val) {
-        const items = val.split(',').map((i) => i.trim()).filter(Boolean);
-        if (items.length > 0) {
-          columnFilters[key] = new Set(items);
-        }
-      }
+      const known = new Set(columnAllValues[key]);
+      // Older links joined the values with commas
+      const items = params
+        .getAll(key)
+        .flatMap((v) => (known.has(v) ? [v] : v.split(',').map((i) => i.trim())))
+        .filter(Boolean);
+      if (items.length > 0) columnFilters[key] = new Set(items);
     });
+
+    const bound = (name: string) => {
+      const raw = params.get(name);
+      return raw === null || raw === '' || Number.isNaN(Number(raw)) ? null : Number(raw);
+    };
+    rangePrice = { min: bound('price_min'), max: bound('price_max') };
+    rangeM2 = { min: bound('m2_min'), max: bound('m2_max') };
+    rangeSata = { min: bound('sata_min'), max: bound('sata_max') };
+    rangePhases = { min: bound('phases_min'), max: bound('phases_max') };
   }
 
   async function copyShareLink() {
@@ -603,11 +602,9 @@
 
 <div class="container-fluid px-3 px-md-4 py-3">
   <!-- Top Navigation & Hero Banner -->
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-secondary pb-3 mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-2 mb-1">
     <div>
-      <h1 class="h3 fw-bold mb-0 d-flex align-items-center gap-2">
-        <i class="bi bi-motherboard text-primary"></i> AM5 Motherboards Directory
-      </h1>
+      <h1 class="h3 fw-bold mb-0">AM5 motherboards</h1>
     </div>
 
     <!-- Quick Filter Action Chips (Horizontally swipeable on mobile) -->
@@ -719,7 +716,7 @@
           }
           saveStateToUrl();
         }}
-        title="Filter true stealth / monochrome all-black motherboards (245 models)"
+        title="Filter true stealth / monochrome all-black motherboards"
       >
         <i class="bi bi-moon-stars-fill text-secondary"></i> All-Black
         <span class="badge {filterBlackTheme && selectedColorTheme === 'stealth' ? 'bg-light text-dark' : 'bg-secondary-subtle text-secondary-emphasis'} ms-1" style="font-size: 0.7rem;">
@@ -748,7 +745,7 @@
 
         {#if showColorDropdown}
           <div
-            class="dropdown-menu show bg-dark border-secondary shadow-lg py-2 position-absolute mt-1"
+            class="dropdown-menu show bg-dark border-secondary shadow-lg py-2 mt-1 color-menu"
             style="z-index: 1060; min-width: 250px;"
             role="menu"
             tabindex="-1"
@@ -886,7 +883,7 @@
                 saveStateToUrl();
               }}
             >
-              <span><i class="bi bi-circle-fill text-success me-1.5"></i> Lime Green Accents</span>
+              <span><i class="bi bi-circle-fill me-1.5" style="color: #a4d65e;"></i> Lime Green Accents</span>
               <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_lime')}</span>
             </button>
 
@@ -901,7 +898,7 @@
                 saveStateToUrl();
               }}
             >
-              <span><i class="bi bi-circle-fill text-danger me-1.5"></i> Red / Orange Accents</span>
+              <span><i class="bi bi-circle-fill me-1.5" style="color: #e8683f;"></i> Red / Orange Accents</span>
               <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_red')}</span>
             </button>
 
@@ -916,7 +913,7 @@
                 saveStateToUrl();
               }}
             >
-              <span><i class="bi bi-circle-fill text-info me-1.5"></i> Blue / Cyan Accents</span>
+              <span><i class="bi bi-circle-fill me-1.5" style="color: #6fb1e0;"></i> Blue / Cyan Accents</span>
               <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_blue')}</span>
             </button>
           </div>
@@ -969,6 +966,7 @@
         <input
           type="search"
           class="form-control form-control-sm bg-dark text-light border-secondary"
+          aria-label="Search boards"
           placeholder="Search or query: 'x870e', 'price<350', 'm2>=4', 'wifi:7'..."
           bind:value={searchQuery}
           oninput={saveStateToUrl}
@@ -989,7 +987,9 @@
           type="button"
           class="btn {hasActiveRanges || showRangeFilters ? 'btn-primary text-white' : 'btn-outline-secondary text-light'} border-secondary"
           onclick={() => (showRangeFilters = !showRangeFilters)}
-          title="Toggle numeric range filters (Price, M.2, SATA, VRM)"
+          title="More filters: price, M.2, SATA and VRM phases"
+          aria-label="More filters"
+          aria-expanded={showRangeFilters}
         >
           <i class="bi bi-sliders"></i>
           <span class="d-none d-sm-inline ms-1">Ranges</span>
@@ -1006,9 +1006,9 @@
         type="button"
         class="btn btn-sm btn-outline-secondary py-1 px-2"
         onclick={selectVisible}
-        title="Add all currently filtered motherboards to compare"
+        title="Add boards from this list to compare. You can compare up to 10."
       >
-        <i class="bi bi-check2-all"></i> <span class="d-none d-sm-inline">Select</span> Visible ({filteredBoards.length})
+        <i class="bi bi-check2-all"></i> {filteredBoards.length > 10 ? 'Select first 10' : `Select all ${filteredBoards.length}`}
       </button>
 
       {#if $compareStore.length > 0}
@@ -1054,6 +1054,11 @@
   </div>
 
   <!-- Query Parser Token Pills (if structured tokens exist) -->
+  {#if ignoredTerms.length > 0}
+    <p class="small text-warning mb-2 px-1">
+      Ignored, not a search term we know: {ignoredTerms.join(', ')}. Try price&lt;350, m2&gt;=4, wifi:7, lan:10g or has:usb4.
+    </p>
+  {/if}
   {#if parsedSearch.numericFilters.length > 0 || parsedSearch.keyValueFilters.length > 0 || parsedSearch.booleanFilters.length > 0}
     <div class="d-flex flex-wrap gap-1 align-items-center mb-2 px-1">
       <span class="text-secondary small me-1" style="font-size: 0.72rem;">Active query filters:</span>
@@ -1086,7 +1091,7 @@
       <div class="d-flex align-items-center justify-content-between mb-2">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-sliders text-primary"></i>
-          <span class="fw-bold small text-light">Numeric Range Filters</span>
+          <span class="fw-bold small text-light">More filters</span>
         </div>
         {#if hasActiveRanges}
           <button
@@ -1098,11 +1103,32 @@
               rangeM2 = { min: null, max: null };
               rangeSata = { min: null, max: null };
               rangePhases = { min: null, max: null };
+              saveStateToUrl();
             }}
           >
             Clear Ranges
           </button>
         {/if}
+      </div>
+      <!-- These two columns are hidden on phones, so their filters live here -->
+      <div class="row g-2 mb-3 d-md-none">
+        {#each [{ id: 'chipset', label: 'Chipset' }, { id: 'form_factor', label: 'Form factor' }] as col}
+          <div class="col-6">
+            <div class="small mb-1">{col.label}</div>
+            <ColumnFilterDropdown
+              columnId={col.id}
+              label={col.label}
+              allValues={columnAllValues[col.id] || []}
+              availableValues={columnAvailableData[col.id]?.available || new Set()}
+              counts={columnAvailableData[col.id]?.counts || new Map()}
+              selected={columnFilters[col.id] || new Set()}
+              onchange={(s) => handleFilterChange(col.id, s)}
+              isOpen={openDropdownId === `panel_${col.id}`}
+              onToggle={() => (openDropdownId = openDropdownId === `panel_${col.id}` ? null : `panel_${col.id}`)}
+              onClose={() => (openDropdownId = null)}
+            />
+          </div>
+        {/each}
       </div>
       <div class="row g-2">
         <div class="col-12 col-sm-6 col-lg-3">
@@ -1113,7 +1139,7 @@
             step={10}
             unit="$"
             value={rangePrice}
-            onchange={(v) => (rangePrice = v)}
+            onchange={(v) => { rangePrice = v; saveStateToUrl(); }}
           />
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
@@ -1124,7 +1150,7 @@
             step={1}
             unit=""
             value={rangeM2}
-            onchange={(v) => (rangeM2 = v)}
+            onchange={(v) => { rangeM2 = v; saveStateToUrl(); }}
           />
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
@@ -1135,7 +1161,7 @@
             step={1}
             unit=""
             value={rangeSata}
-            onchange={(v) => (rangeSata = v)}
+            onchange={(v) => { rangeSata = v; saveStateToUrl(); }}
           />
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
@@ -1146,7 +1172,7 @@
             step={1}
             unit=""
             value={rangePhases}
-            onchange={(v) => (rangePhases = v)}
+            onchange={(v) => { rangePhases = v; saveStateToUrl(); }}
           />
         </div>
       </div>
@@ -1215,8 +1241,8 @@
   {@const typed = b.typed || {}}
   {@const sc = b.specs?._scorecard || {}}
   {@const isSelected = $compareStore.includes(b.id)}
-  {@const boardImg = typed.board_image || b.specs?.General?.['Board Image']}
-  {@const ioImg = typed.rear_io_image || b.specs?.['Rear I/O']?.['Rear I/O Image']}
+  {@const boardImg = imageUrl(typed.board_image, b.specs?.General?.['Board Image'])}
+  {@const ioImg = imageUrl(typed.rear_io_image, b.specs?.['Rear I/O']?.['Rear I/O Image'])}
 
   <button
     type="button"
@@ -1230,6 +1256,9 @@
     class="drawer bg-dark text-light border-start border-secondary shadow-lg d-flex flex-column"
     tabindex="-1"
     role="dialog"
+    aria-modal="true"
+    aria-label="{b.brand} {b.model}"
+    use:modal={closeDetail}
   >
     <!-- Drawer Header -->
     <div
@@ -1237,7 +1266,7 @@
       style="padding-top: max(1rem, env(safe-area-inset-top, 1rem)) !important;"
     >
       <div>
-        <div class="drawer-brand-text text-uppercase fw-bold">{b.brand}</div>
+        <div class="drawer-brand-text">{b.brand}</div>
         <h2 class="h5 fw-bold text-white mb-0 text-truncate" style="max-width: 75vw;">{b.model}</h2>
       </div>
       <button
@@ -1405,14 +1434,14 @@
               {#if sc.lan_badges && sc.lan_badges.length > 0}
                 <div class="d-flex gap-1 mt-1">
                   {#each sc.lan_badges as b}
-                    <span class="badge {b.color}">{b.label}</span>
+                    <span class="badge speed">{b.label}</span>
                   {/each}
                 </div>
               {/if}
             </dd>
 
             <dt class="col-5 text-secondary">RJ-45 Ports</dt>
-            <dd class="col-7">{typed.rj45_ports || '1'}</dd>
+            <dd class="col-7">{typed.rj45_ports ?? '-'}</dd>
 
             <dt class="col-5 text-secondary">Wireless</dt>
             <dd class="col-7">{sc.wireless || typed.wireless || '-'}</dd>
@@ -1449,7 +1478,7 @@
                 <div class="d-flex flex-column gap-1 font-monospace">
                   {#each parseM2Generations(typed.m2_m) as gen}
                     <div>
-                      <span class="badge {m2GenBadgeClass(gen)}">{gen}</span>
+                      <span class="badge {m2GenBadgeClass(gen)}">{m2GenLabel(gen)}</span>
                     </div>
                   {/each}
                 </div>
@@ -1612,6 +1641,19 @@
 <BoardImageViewer image={activeBoardImage} onClose={() => (activeBoardImage = null)} />
 
 <style>
+  .filter-chips-scroll .btn {
+    --bs-btn-padding-x: 0.45rem;
+  }
+  .color-menu {
+    position: absolute;
+  }
+  @media (max-width: 991.98px) {
+    /* The chip row scrolls sideways and would clip an absolute menu */
+    .color-menu {
+      position: fixed;
+      left: 12px;
+    }
+  }
   /* Quick Filter Chips Carousel */
   .filter-chips-scroll {
     display: flex;
@@ -1635,90 +1677,16 @@
     position: sticky;
     top: 0;
     z-index: 1025;
-    background-color: #121212;
+    background-color: var(--ground);
     padding-top: 8px;
     padding-bottom: 8px;
     margin-bottom: 12px;
-    border-bottom: 1px solid #30363d;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    
   }
 
-  /* Desktop Sticky Headers (only on large screens where horizontal overflow is contained) */
-  @media (min-width: 992px) {
-    :global(.sticky-header-row-1 th) {
-      position: sticky;
-      top: var(--tb-h, 48px);
-      z-index: 1020;
-      background-color: #161b22 !important;
-      border-bottom: 1px solid #30363d !important;
-      box-shadow: inset 0 -1px 0 #30363d;
-    }
-    :global(.sticky-header-row-2 td) {
-      position: sticky;
-      top: calc(var(--tb-h, 48px) + var(--r1-h, 43px) - 1px);
-      z-index: 1019;
-      background-color: #1c2128 !important;
-      border-bottom: 2px solid #30363d !important;
-      box-shadow: inset 0 -2px 0 #30363d, 0 4px 8px rgba(0, 0, 0, 0.4);
-    }
-    :global(.table-container),
-    :global(.table-responsive) {
-      overflow: visible !important;
-    }
-  }
-
-  /* Mobile Table Container Constraints */
-  @media (max-width: 991.98px) {
-    :global(.table-container) {
-      max-width: 100%;
-      overflow-x: hidden;
-    }
-    :global(.table-responsive) {
-      overflow-x: auto !important;
-      -webkit-overflow-scrolling: touch;
-      max-width: 100%;
-    }
-    /* On mobile, don't let double header rows take over 50% of the screen */
-    :global(.sticky-header-row-1 th),
-    :global(.sticky-header-row-2 td) {
-      position: static !important;
-    }
-  }
-
-  .cursor-pointer {
-    cursor: pointer;
-  }
-  .th-sortable:hover {
-    color: #fff !important;
-    background-color: rgba(255, 255, 255, 0.05);
-  }
-  .hover-primary:hover {
-    color: #0d6efd !important;
-    text-decoration: underline !important;
-  }
-  .brand-text {
-    color: #cbd5e1 !important;
-    font-size: 0.82rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
   .drawer-brand-text {
-    color: #60a5fa !important;
-    font-size: 0.8rem;
-    letter-spacing: 0.05em;
-  }
-  .board-row:hover {
-    background-color: rgba(255, 255, 255, 0.04) !important;
-  }
-  :global(.board-row.table-active > td) {
-    background-color: rgba(13, 110, 253, 0.22) !important;
-    color: #fff !important;
-  }
-  :global(.board-row.table-active > td:first-child) {
-    border-left: 4px solid #0d6efd !important;
-  }
-  :global(.board-row.table-active:hover > td) {
-    background-color: rgba(13, 110, 253, 0.3) !important;
+    color: var(--muted);
+    font-size: 0.85rem;
   }
 
   /* Slide-out Drawer */
@@ -1763,71 +1731,5 @@
     to {
       transform: translateY(0);
     }
-  }
-
-  /* Chipset and Form Factor badges */
-  :global(.badge-chipset) {
-    font-weight: 600;
-  }
-  :global(.badge-chipset-x870e) {
-    background-color: #8b0000;
-    color: #fff;
-  }
-  :global(.badge-chipset-x870) {
-    background-color: #b22222;
-    color: #fff;
-  }
-  :global(.badge-chipset-x670e) {
-    background-color: #c71585;
-    color: #fff;
-  }
-  :global(.badge-chipset-x670) {
-    background-color: #9932cc;
-    color: #fff;
-  }
-  :global(.badge-chipset-b850) {
-    background-color: #1e3f8a;
-    color: #fff;
-  }
-  :global(.badge-chipset-b650e) {
-    background-color: #2e59ba;
-    color: #fff;
-  }
-  :global(.badge-chipset-b650) {
-    background-color: #3b82f6;
-    color: #fff;
-  }
-  :global(.badge-chipset-b840) {
-    background-color: #0d9488;
-    color: #fff;
-  }
-  :global(.badge-chipset-a620) {
-    background-color: #4b5563;
-    color: #fff;
-  }
-  :global(.badge-chipset-a620a) {
-    background-color: #6b7280;
-    color: #fff;
-  }
-
-  :global(.badge-ff) {
-    font-weight: 500;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-  }
-  :global(.badge-ff-eatx) {
-    background-color: #4c1d95;
-    color: #e9d5ff;
-  }
-  :global(.badge-ff-atx) {
-    background-color: #1e293b;
-    color: #f1f5f9;
-  }
-  :global(.badge-ff-matx) {
-    background-color: #064e3b;
-    color: #a7f3d0;
-  }
-  :global(.badge-ff-miniitx) {
-    background-color: #701a75;
-    color: #f5d0fe;
   }
 </style>

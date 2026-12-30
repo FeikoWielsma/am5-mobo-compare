@@ -92,7 +92,6 @@ class TypedMotherboardDict(TypedDict, total=False):
     website_url: Optional[str]
     eps12v_config: Optional[str]
     power_pcie: Optional[str]
-    fan_headers_power: Optional[str]
     vrm_mos_heatsink: Optional[str]
     vrm_phases: Optional[dict[str, Any]]
     vrm_vcore: Optional[str]
@@ -115,7 +114,6 @@ class TypedMotherboardDict(TypedDict, total=False):
     video_hdmi: Optional[str]
     video_internal: Optional[str]
     video_usbc_dp: Optional[str]
-    video_pcie_x16_lanes: Optional[str]
 
 
 @dataclass

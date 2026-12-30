@@ -49,11 +49,6 @@
   });
 
   function emitChange(newMin: number | null, newMax: number | null) {
-    if (newMin != null && newMax != null && newMin > newMax) {
-      const temp = newMin;
-      newMin = newMax;
-      newMax = temp;
-    }
     onchange?.({ min: newMin, max: newMax });
   }
 
@@ -69,6 +64,11 @@
     localMaxStr = target.value;
     const num = target.value.trim() === '' ? null : parseFloat(target.value);
     emitChange(value?.min ?? null, num != null && !isNaN(num) ? num : null);
+  }
+
+  /** Swap a reversed range once the user is done typing, not on every key. */
+  function orderBounds() {
+    if (value?.min != null && value?.max != null && value.min > value.max) emitChange(value.max, value.min);
   }
 
   function handleSliderMin(e: Event) {
@@ -103,7 +103,7 @@
 <div class="numeric-range-filter p-2 rounded bg-dark border border-secondary-subtle text-light">
   <div class="d-flex justify-content-between align-items-center mb-2">
     <div class="d-flex align-items-center gap-2">
-      <span class="fw-semibold text-uppercase small text-light-emphasis tracking-wider">{label}</span>
+      <span class="fw-semibold small">{label}</span>
       <span class="badge {hasActiveFilter ? 'bg-primary text-white' : 'bg-secondary-subtle text-secondary'} small">
         {rangeSummary}
       </span>
@@ -134,6 +134,7 @@
         {step}
         value={localMinStr}
         oninput={handleMinInput}
+        onchange={orderBounds}
         aria-label="{label} minimum"
       />
     </div>
@@ -153,6 +154,7 @@
         {step}
         value={localMaxStr}
         oninput={handleMaxInput}
+        onchange={orderBounds}
         aria-label="{label} maximum"
       />
       {#if unit && unit !== '$'}
@@ -188,9 +190,6 @@
 </div>
 
 <style>
-  .tracking-wider {
-    letter-spacing: 0.05em;
-  }
   .hover-light:hover {
     color: #f8f9fa !important;
   }
@@ -224,7 +223,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background-color: #0d6efd;
+    background-color: #e39a68;
     border: 2px solid #fff;
     cursor: pointer;
     -webkit-appearance: none;
@@ -234,7 +233,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background-color: #0d6efd;
+    background-color: #e39a68;
     border: 2px solid #fff;
     cursor: pointer;
   }

@@ -95,10 +95,10 @@ describe('parseM2Generations', () => {
 
 describe('m2GenBadgeClass', () => {
   it('assigns badge classes according to PCIe generation', () => {
-    expect(m2GenBadgeClass('2*5x4')).toContain('bg-primary');
-    expect(m2GenBadgeClass('2*4x4')).toContain('bg-info');
-    expect(m2GenBadgeClass('1*3x4')).toContain('bg-secondary');
-    expect(m2GenBadgeClass('custom')).toContain('bg-dark');
+    expect(m2GenBadgeClass('2*5x4')).toBe('speed');
+    expect(m2GenBadgeClass('2*4x4')).toBe('speed');
+    expect(m2GenBadgeClass('1*3x4')).toBe('speed');
+    expect(m2GenBadgeClass('custom')).toBe('speed');
   });
 });
 

@@ -175,14 +175,6 @@ REGISTRY_LIST: list[ColumnDef] = [
     # Power & VRM
     _def("Power|Connectors|EPS12V config", "eps12v_config", "string", parse_string, description="8-pin / 4-pin CPU EPS power connectors"),
     _def("Power|Connectors|PCIe", "power_pcie", "string", parse_string, description="Extra PCIe supplemental power connectors"),
-    _def(
-        "Power|Fans and RGB|Fan/pump headers",
-        "fan_headers_power",
-        "string",
-        parse_string,
-        description="Fan/pump headers (Power section variant)",
-        aliases=(),
-    ),
     _def("Power|VRM configuration|MOS HS", "vrm_mos_heatsink", "string", parse_string, description="VRM MOSFET heatsink construction & heatpipe"),
     _def("Power|VRM configuration|Phase config", "vrm_phases", "phase_config", parse_phase_config, required=True, description="VRM phase layout (VCore + SOC + Misc)"),
     _def("Power|VRM configuration|VRM (VCore)", "vrm_vcore", "string", parse_string, description="VCore MOSFET power stage amperage rating & type"),
@@ -216,7 +208,6 @@ REGISTRY_LIST: list[ColumnDef] = [
     _def("Video Outs|Modern|HDMI", "video_hdmi", "string", parse_string, description="HDMI output"),
     _def("Video Outs|Modern|Internal", "video_internal", "string", parse_string, description="Internal display headers (e.g. eDP)"),
     _def("Video Outs|Modern|USB-C (DP Altmode)", "video_usbc_dp", "string", parse_string, description="USB-C DisplayPort Alternate Mode output"),
-    _def("Video Outs|PCIe Slots|Physical x16|Electrical Lanes", "video_pcie_x16_lanes", "string", parse_string, description="PCIe electrical lanes (Video variant)"),
 ]
 
 

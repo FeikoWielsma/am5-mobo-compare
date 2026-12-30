@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from '$lib/utils/modal';
   let { buildMeta }: { buildMeta: any } = $props();
 
   let showModal = $state(false);
@@ -15,8 +16,8 @@
 
   const totalBoards = $derived(buildMeta?.total_boards || 613);
   const stats = $derived(buildMeta?.stats || { added_count: 0, removed_count: 0, modified_count: 0 });
-  const addedList = $derived<string[]>(buildMeta?.added || []);
-  const modifiedList = $derived<string[]>(buildMeta?.modified || []);
+  const addedList = $derived<any[]>(buildMeta?.added || []);
+  const modifiedList = $derived<any[]>(buildMeta?.modified || []);
 </script>
 
 {#if formattedDate}
@@ -28,7 +29,7 @@
     style="font-size: 0.75rem; border-radius: 9999px; height: 26px;"
   >
     <i class="bi bi-clock-history text-info" style="font-size: 0.72rem;"></i>
-    <span>Updated {formattedDate}</span>
+    <span>Built {formattedDate}</span>
     <span class="badge bg-secondary-subtle text-secondary ms-0.5" style="font-size: 0.65rem;">{totalBoards} boards</span>
   </button>
 {/if}
@@ -47,14 +48,16 @@
     tabindex="-1"
     role="dialog"
     style="z-index: 1065;"
-    onkeydown={(e) => e.key === 'Escape' && (showModal = false)}
+    aria-modal="true"
+    aria-label="Board data"
+    use:modal={() => (showModal = false)}
   >
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content bg-dark text-light border border-secondary shadow-lg">
         <div class="modal-header bg-black border-secondary py-3 px-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
             <i class="bi bi-database-check text-info fs-5"></i>
-            <h5 class="modal-title fw-bold text-white mb-0">Database Freshness & Changes</h5>
+            <h5 class="modal-title fw-bold text-white mb-0">Board data</h5>
           </div>
           <button
             type="button"
@@ -68,25 +71,25 @@
           <div class="d-flex flex-column gap-3">
             <div class="p-3 rounded bg-black border border-secondary d-flex justify-content-between align-items-center">
               <div>
-                <div class="small text-secondary">Total Motherboards Indexed</div>
-                <div class="fs-4 fw-bold text-light">{totalBoards} AM5 Models</div>
+                <div class="small text-secondary">Boards</div>
+                <div class="fs-4 fw-bold text-light">{totalBoards}</div>
               </div>
               <div class="text-end">
-                <div class="small text-secondary">Last Ingest Sync</div>
+                <div class="small text-secondary">Site built</div>
                 <div class="small fw-semibold text-info">{formattedDate}</div>
               </div>
             </div>
 
             <div class="card bg-black border-secondary">
               <div class="card-header bg-dark-subtle border-secondary py-2 px-3 fw-bold text-light small d-flex justify-content-between">
-                <span>Recent Sheet Revisions</span>
+                <span>Changes in this build</span>
                 <span class="text-secondary">{stats.added_count} added, {stats.modified_count} updated</span>
               </div>
               <div class="card-body p-3">
                 {#if addedList.length === 0 && modifiedList.length === 0}
                   <p class="small text-secondary mb-0">
                     <i class="bi bi-check-circle-fill text-success me-1"></i>
-                    All 613 motherboard specifications and PCIe scorecard rules are up to date with the latest Thriplerex AM5 master spreadsheet.
+                    Nothing changed since the previous build.
                   </p>
                 {:else}
                   {#if addedList.length > 0}
@@ -94,7 +97,7 @@
                       <div class="small fw-bold text-success mb-1">Newly Added Boards ({addedList.length})</div>
                       <ul class="small text-secondary mb-0 ps-3">
                         {#each addedList as item}
-                          <li>{item}</li>
+                          <li>{typeof item === 'string' ? item : `${item.brand ?? ''} ${item.model ?? item.id ?? ''}`.trim()}</li>
                         {/each}
                       </ul>
                     </div>
@@ -104,7 +107,7 @@
                       <div class="small fw-bold text-warning mb-1">Updated Specifications ({modifiedList.length})</div>
                       <ul class="small text-secondary mb-0 ps-3">
                         {#each modifiedList as item}
-                          <li>{item}</li>
+                          <li>{typeof item === 'string' ? item : `${item.brand ?? ''} ${item.model ?? item.id ?? ''}`.trim()}</li>
                         {/each}
                       </ul>
                     </div>

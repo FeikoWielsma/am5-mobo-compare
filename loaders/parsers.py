@@ -96,6 +96,9 @@ def parse_bool(val: Any) -> Optional[bool]:
         return True
     if s in ("no", "n", "false", "0", "none", "disabled"):
         return False
+    # Button columns say where the button is instead of "yes"
+    if any(place in s for place in ("rear", "board", "hive", "dash")):
+        return True
     return None
 
 

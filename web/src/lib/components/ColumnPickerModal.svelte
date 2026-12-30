@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from '$lib/utils/modal';
   import { tick } from 'svelte';
   import defaultFeatures from '$lib/data/features.json';
   import defaultStructure from '$lib/data/structure.json';
@@ -313,7 +314,9 @@
     tabindex="-1"
     role="dialog"
     style="z-index: 1065;"
-    onkeydown={(e) => e.key === 'Escape' && onClose()}
+    aria-modal="true"
+    aria-label="Choose columns"
+    use:modal={onClose}
   >
     <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down modal-dialog-centered">
       <div class="modal-content bg-dark text-light border border-secondary shadow-lg">

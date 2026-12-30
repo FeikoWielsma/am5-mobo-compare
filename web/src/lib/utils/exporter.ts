@@ -3,6 +3,7 @@ import { safeString } from '$lib/types';
 export interface ExportRow {
   label: string;
   name?: string;
+  path?: string;
   category?: string;
   get?: (b: any) => any;
 }
@@ -61,7 +62,7 @@ export function generateMarkdownTable(
   const basicSpecs = [
     { label: 'Chipset', get: (b: any) => b.chipset },
     { label: 'Form Factor', get: (b: any) => b.form_factor },
-    { label: 'MSRP', get: (b: any) => b.price_usd ? `$${b.price_usd}` : b.specs?.General?.Market?.['A-MSRP (USD)'] ?? '-' }
+    { label: 'MSRP', get: (b: any) => { const p = b.typed?.price_usd ?? b.price_usd; return p ? `$${p}` : '-'; } }
   ];
 
   basicSpecs.forEach((spec) => {
@@ -72,7 +73,7 @@ export function generateMarkdownTable(
   // Scorecard section
   if (scorecardRows && scorecardRows.length > 0) {
     scorecardRows.forEach((sc) => {
-      const row = [`**Score: ${sc.label}**`, ...boards.map((b) => escapeMarkdownCell(sc.get(b)))];
+      const row = [sc.label, ...boards.map((b) => escapeMarkdownCell(sc.get(b)))];
       lines.push(`| ${row.join(' | ')} |`);
     });
   }
@@ -82,7 +83,7 @@ export function generateMarkdownTable(
     if (section.id === 'scorecard') continue;
 
     for (const r of section.rows || []) {
-      if (r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
+      if (r.path?.includes('amsrpusd') || r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
       const cleanLabel = r.label.replace(/<[^>]+>/g, '').trim();
       const row = [cleanLabel, ...boards.map((b) => escapeMarkdownCell(resolveValue(b, r)))];
       lines.push(`| ${row.join(' | ')} |`);
@@ -90,7 +91,7 @@ export function generateMarkdownTable(
 
     for (const sub of section.children || []) {
       for (const r of sub.rows || []) {
-        if (r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
+        if (r.path?.includes('amsrpusd') || r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
         const cleanLabel = r.label.replace(/<[^>]+>/g, '').trim();
         const row = [cleanLabel, ...boards.map((b) => escapeMarkdownCell(resolveValue(b, r)))];
         lines.push(`| ${row.join(' | ')} |`);
@@ -120,7 +121,7 @@ export function generateCSV(
   const basicSpecs = [
     { label: 'Chipset', get: (b: any) => b.chipset },
     { label: 'Form Factor', get: (b: any) => b.form_factor },
-    { label: 'MSRP', get: (b: any) => b.price_usd ? `$${b.price_usd}` : b.specs?.General?.Market?.['A-MSRP (USD)'] ?? '-' }
+    { label: 'MSRP', get: (b: any) => { const p = b.typed?.price_usd ?? b.price_usd; return p ? `$${p}` : '-'; } }
   ];
 
   basicSpecs.forEach((spec) => {
@@ -132,7 +133,7 @@ export function generateCSV(
   if (scorecardRows && scorecardRows.length > 0) {
     scorecardRows.forEach((sc) => {
       const cleanScLabel = sc.label.replace(/<[^>]+>/g, '').trim();
-      const row = [`Score: ${cleanScLabel}`, ...boards.map((b) => escapeCSVCell(sc.get(b)))];
+      const row = [cleanScLabel, ...boards.map((b) => escapeCSVCell(sc.get(b)))];
       lines.push(row.join(','));
     });
   }
@@ -142,7 +143,7 @@ export function generateCSV(
     if (section.id === 'scorecard') continue;
 
     for (const r of section.rows || []) {
-      if (r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
+      if (r.path?.includes('amsrpusd') || r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
       const cleanLabel = r.label.replace(/<[^>]+>/g, '').trim();
       const row = [cleanLabel, ...boards.map((b) => escapeCSVCell(resolveValue(b, r)))];
       lines.push(row.join(','));
@@ -150,7 +151,7 @@ export function generateCSV(
 
     for (const sub of section.children || []) {
       for (const r of sub.rows || []) {
-        if (r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
+        if (r.path?.includes('amsrpusd') || r.name === 'io_image' || r.name === 'website' || r.name === 'io_image_link') continue;
         const cleanLabel = r.label.replace(/<[^>]+>/g, '').trim();
         const row = [cleanLabel, ...boards.map((b) => escapeCSVCell(resolveValue(b, r)))];
         lines.push(row.join(','));

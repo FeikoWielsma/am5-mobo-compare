@@ -1,6 +1,6 @@
 <script lang="ts">
   import { compareStore } from '$lib/stores/compare';
-  import { parseNotesList, parseM2Generations, m2GenBadgeClass } from '$lib/table_logic';
+  import { chipsetBadgeClass, imageUrl, parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel } from '$lib/table_logic';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
@@ -26,12 +26,12 @@
   {@const typed = board.typed || {}}
   {@const sc = board.specs?._scorecard || {}}
   {@const isSelected = $compareStore.includes(board.id)}
-  {@const boardImg = typed.board_image || board.specs?.General?.['Board Image']}
-  {@const ioImg = typed.rear_io_image || board.specs?.['Rear I/O']?.['Rear I/O Image']}
+  {@const boardImg = imageUrl(typed.board_image, board.specs?.General?.['Board Image'])}
+  {@const ioImg = imageUrl(typed.rear_io_image, board.specs?.['Rear I/O']?.['Rear I/O Image'])}
 
   <div class="container py-4">
     <!-- Breadcrumb & Back -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
       <nav aria-label="breadcrumb">
         <ol class="breadcrumb mb-0">
           <li class="breadcrumb-item"><a href="/" class="text-secondary text-decoration-none">All Boards</a></li>
@@ -40,7 +40,7 @@
         </ol>
       </nav>
 
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
         <button
           class="btn btn-sm {isSelected ? 'btn-danger' : 'btn-outline-primary'}"
           onclick={() => compareStore.toggle(board.id)}
@@ -81,13 +81,13 @@
     </div>
 
     <!-- Board Hero Banner -->
-    <div class="card bg-dark border-secondary p-4 mb-4 shadow">
+    <div class="mb-4">
       <div class="row align-items-center">
-        <div class="col-12 col-md-8">
-          <span class="text-uppercase fw-bold" style="color: #60a5fa; letter-spacing: 0.05em; font-size: 0.85rem;">{board.brand}</span>
+        <div class="col-12 col-md-6">
+          <span class="text-secondary">{board.brand}</span>
           <h1 class="h2 fw-bold text-white mb-2">{board.model}</h1>
           <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-            <span class="badge bg-primary px-3 py-2 fs-6">{board.chipset}</span>
+            <span class="badge {chipsetBadgeClass(board.chipset)} px-3 py-2 fs-6">{board.chipset}</span>
             <span class="badge bg-secondary px-3 py-2 fs-6">{board.form_factor}</span>
             {#if typed.release}
               <span class="badge bg-dark border border-secondary px-3 py-2 fs-6">Released: {typed.release}</span>
@@ -96,7 +96,7 @@
         </div>
 
         {#if boardImg || ioImg}
-          <div class="col-12 col-md-5 text-center mt-3 mt-md-0">
+          <div class="col-12 col-md-6 text-center mt-3 mt-md-0">
             <div class="p-2 border border-secondary rounded bg-black">
               {#if boardImg && ioImg}
                 <div class="d-flex justify-content-center gap-1 mb-2">
@@ -120,7 +120,7 @@
                     src={selectedImg === 'board' ? boardImg : ioImg}
                     alt={selectedImg === 'board' ? `${board.brand} ${board.model} PCB` : 'Rear I/O Panel'}
                     class="img-fluid rounded"
-                    style="max-height: 200px; object-fit: contain;"
+                    style="max-height: 340px; object-fit: contain;"
                   />
                 </button>
               {:else}
@@ -130,7 +130,7 @@
                     src={boardImg || ioImg}
                     alt="{board.brand} {board.model}"
                     class="img-fluid rounded"
-                    style="max-height: 160px; object-fit: contain;"
+                    style="max-height: 260px; object-fit: contain;"
                   />
                 </button>
               {/if}
@@ -189,14 +189,14 @@
                 {#if sc.lan_badges && sc.lan_badges.length > 0}
                   <div class="d-flex gap-1 mt-1">
                     {#each sc.lan_badges as b}
-                      <span class="badge {b.color}">{b.label}</span>
+                      <span class="badge speed">{b.label}</span>
                     {/each}
                   </div>
                 {/if}
               </dd>
 
               <dt class="col-5 text-secondary">RJ-45 Ports</dt>
-              <dd class="col-7">{typed.rj45_ports || '1'}</dd>
+              <dd class="col-7">{typed.rj45_ports ?? '-'}</dd>
 
               <dt class="col-5 text-secondary">Wireless</dt>
               <dd class="col-7">{sc.wireless || typed.wireless || '-'}</dd>
@@ -235,7 +235,7 @@
                   <div class="d-flex flex-column gap-1 font-monospace">
                     {#each parseM2Generations(typed.m2_m) as gen}
                       <div>
-                        <span class="badge {m2GenBadgeClass(gen)}">{gen}</span>
+                        <span class="badge {m2GenBadgeClass(gen)}">{m2GenLabel(gen)}</span>
                       </div>
                     {/each}
                   </div>

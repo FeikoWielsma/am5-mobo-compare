@@ -49,7 +49,7 @@ describe('generateMarkdownTable', () => {
     expect(md).toContain('| :--- | :--- | :--- |');
     expect(md).toContain('| Chipset | X870E | B650 |');
     expect(md).toContain('| MSRP | $499 | $179 |');
-    expect(md).toContain('| **Score: VRM** | 95/100 | 95/100 |');
+    expect(md).toContain('| VRM | 95/100 | 95/100 |');
   });
 });
 

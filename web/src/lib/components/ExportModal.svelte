@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from '$lib/utils/modal';
   import {
     generateMarkdownTable,
     generateCSV,
@@ -107,7 +108,9 @@
     tabindex="-1"
     role="dialog"
     style="z-index: 1065;"
-    onkeydown={(e) => e.key === 'Escape' && onClose()}
+    aria-modal="true"
+    aria-label="Export comparison"
+    use:modal={onClose}
   >
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
       <div class="modal-content bg-dark text-light border border-secondary shadow-lg">

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { browser } from '$app/environment';
+  import { get } from 'svelte/store';
+  import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { compareStore } from '$lib/stores/compare';
-  import { parseNotesList, parseM2Generations, m2GenBadgeClass, matchesX8X8 } from '$lib/table_logic';
+  import { parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel, matchesX8X8 } from '$lib/table_logic';
   import ExportModal from '$lib/components/ExportModal.svelte';
   import LaneSharingSimulator from '$lib/components/LaneSharingSimulator.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
@@ -60,6 +62,20 @@
 
   let explicitIds = $state<string[] | null>(null);
 
+  // Someone else's link must not replace the visitor's own selection.
+  const linkedIds = browser ? (page.url.searchParams.get('ids') || '').split(',').filter(Boolean) : [];
+  const ownsSelection =
+    !linkedIds.length || [...linkedIds].sort().join() === [...get(compareStore)].sort().join();
+
+  function setIds(ids: string[]) {
+    explicitIds = ids;
+    if (ownsSelection) compareStore.set(ids);
+    const url = new URL(window.location.href);
+    if (ids.length) url.searchParams.set('ids', ids.join(','));
+    else url.searchParams.delete('ids');
+    replaceState(url, page.state);
+  }
+
   // Selected boards derived from URL ?ids= or fallback to store
   let selectedIds = $derived.by(() => {
     if (explicitIds !== null) return explicitIds;
@@ -79,17 +95,27 @@
 
   function removeBoard(id: string) {
     if (baselineId === id) baselineId = null;
-    compareStore.remove(id);
-    const newIds = selectedIds.filter((x: string) => x !== id);
-    explicitIds = newIds;
-    const url = new URL(window.location.href);
-    if (newIds.length) {
-      url.searchParams.set('ids', newIds.join(','));
-    } else {
-      url.searchParams.delete('ids');
-    }
-    window.history.replaceState({}, '', url.toString());
+    setIds(selectedIds.filter((x: string) => x !== id));
   }
+
+  // Only the names stay on screen while scrolling; the photos above them scroll away.
+  let tableBox = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (!tableBox || !comparedBoards.length) return;
+    const box = tableBox;
+    const measure = () => {
+      const head = box.querySelector('thead');
+      const names = [...box.querySelectorAll<HTMLElement>('.board-name')];
+      if (!head || !names.length) return;
+      const top = head.getBoundingClientRect().top;
+      const offset = Math.min(...names.map((n) => n.getBoundingClientRect().top - top));
+      box.style.setProperty('--head-offset', `${Math.min(0, 10 - offset)}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(box.querySelector('thead')!);
+    measure();
+    return () => observer.disconnect();
+  });
 
   let baselineId = $state<string | null>(null);
   let baselineBoard = $derived(comparedBoards.find((b: any) => b?.id === baselineId) || null);
@@ -101,11 +127,7 @@
     const temp = nextIds[fromIndex];
     nextIds[fromIndex] = nextIds[toIndex];
     nextIds[toIndex] = temp;
-    explicitIds = nextIds;
-    compareStore.set(nextIds);
-    const url = new URL(window.location.href);
-    url.searchParams.set('ids', nextIds.join(','));
-    window.history.replaceState({}, '', url.toString());
+    setIds(nextIds);
   }
 
   let addSearchQuery = $state('');
@@ -134,12 +156,7 @@
       alert('You can compare a maximum of 10 motherboards at once.');
       return;
     }
-    compareStore.add(id);
-    const newIds = [...selectedIds, id];
-    explicitIds = newIds;
-    const url = new URL(window.location.href);
-    url.searchParams.set('ids', newIds.join(','));
-    window.history.replaceState({}, '', url.toString());
+    setIds([...selectedIds, id]);
     addSearchQuery = '';
     showAddDropdown = false;
   }
@@ -396,11 +413,9 @@
   <!-- Toolbar Header -->
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-secondary pb-3 mb-3">
     <div>
-      <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
-        <i class="bi bi-columns-gap text-primary"></i> Motherboard Comparison
-      </h1>
+      <h1 class="h3 fw-bold mb-1">Compare motherboards</h1>
       <p class="text-secondary small mb-0">
-        Comparing {comparedBoards.length} of {allBoards.length} available models.
+        {comparedBoards.length} of {allBoards.length} boards
       </p>
     </div>
 
@@ -415,6 +430,7 @@
           <input
             type="text"
             class="form-control bg-dark border-secondary text-light"
+            aria-label="Add a motherboard"
             placeholder="Add motherboard..."
             bind:value={addSearchQuery}
             onfocus={() => (showAddDropdown = true)}
@@ -535,7 +551,7 @@
     </div>
   {:else}
     <!-- Side-by-Side Comparison Table -->
-    <div class="table-responsive border border-secondary rounded shadow-sm compare-table-container">
+    <div class="table-responsive border border-secondary rounded shadow-sm compare-table-container" bind:this={tableBox}>
       <table class="table table-dark table-hover table-bordered align-middle mb-0 small" style="--board-count: {comparedBoards.length};">
         <!-- Sticky Board Headers -->
         <thead class="table-dark align-top border-bottom border-secondary">
@@ -551,7 +567,7 @@
               {@const ioThumb = board.specs?.['Rear I/O']?.['Rear I/O Image Thumb'] || ioFull}
               {@const thumb = boardThumb || ioThumb}
               {@const fullModalImg = boardThumb ? (boardFull || boardThumb) : (ioFull || ioThumb)}
-              <th style="min-width: 175px; max-width: 220px;" class="text-center position-relative py-3 bg-black {baselineId === board.id ? 'border-warning shadow-sm' : ''}">
+              <th style="min-width: 175px; max-width: 220px;" class="text-center py-3 bg-black {baselineId === board.id ? 'border-warning shadow-sm' : ''}">
                 <!-- Move Column Left / Right Buttons -->
                 <div class="position-absolute top-0 start-0 m-1 d-flex gap-1">
                   <button
@@ -561,6 +577,7 @@
                     disabled={i === 0}
                     onclick={() => moveBoard(i, -1)}
                     title="Move column left"
+                    aria-label="Move {board.brand} {board.model} left"
                   >
                     <i class="bi bi-chevron-left"></i>
                   </button>
@@ -571,6 +588,7 @@
                     disabled={i === comparedBoards.length - 1}
                     onclick={() => moveBoard(i, 1)}
                     title="Move column right"
+                    aria-label="Move {board.brand} {board.model} right"
                   >
                     <i class="bi bi-chevron-right"></i>
                   </button>
@@ -580,6 +598,7 @@
                   class="btn btn-sm btn-outline-danger position-absolute top-0 end-0 m-1 p-1 py-0"
                   onclick={() => removeBoard(board.id)}
                   title="Remove from comparison"
+                  aria-label="Remove {board.brand} {board.model}"
                 >
                   <i class="bi bi-x-lg"></i>
                 </button>
@@ -595,7 +614,7 @@
                       <img
                         src={thumb}
                         alt="{board.brand} {board.model} {boardThumb ? 'motherboard PCB' : 'rear I/O panel'}"
-                        style="max-height: 54px; object-fit: contain;"
+                        style="height: 54px; object-fit: contain;"
                         class="rounded bg-dark p-1 hover-zoom"
                       />
                     </button>
@@ -607,7 +626,7 @@
                   <div class="mt-3"></div>
                 {/if}
 
-                <div class="fw-semibold text-uppercase" style="color: #cbd5e1; font-size: 0.8rem; letter-spacing: 0.04em;">{board.brand}</div>
+                <div style="color: var(--muted); font-size: 0.85rem;">{board.brand}</div>
                 <div class="fw-bold fs-6 text-light board-name">
                   <a href="/board/{board.id}" class="text-decoration-none text-light hover-primary">
                     {board.model}
@@ -656,11 +675,11 @@
               style="cursor: pointer; user-select: none;"
               title="Click to {collapsedSections.has('scorecard') ? 'expand' : 'collapse'} Scorecard Summary"
             >
-              <th colspan={comparedBoards.length + 1} class="text-uppercase fw-bold text-primary px-3 py-2">
-                <span class="sticky-section-title">
+              <th colspan={comparedBoards.length + 1} class="fw-bold px-3 py-2">
+                <button type="button" class="sticky-section-title" aria-expanded={!collapsedSections.has('scorecard')}>
                   <i class="bi {collapsedSections.has('scorecard') ? 'bi-chevron-right' : 'bi-chevron-down'} me-1"></i>
-                  <i class="bi bi-star-fill text-warning me-1"></i> Scorecard Summary
-                </span>
+                  Scorecard summary
+                </button>
               </th>
             </tr>
 
@@ -683,7 +702,7 @@
                     >
                       {#if status && status.isDiff && status.badge}
                         <span
-                          class="badge position-absolute top-0 end-0 m-1 {status.isBest ? 'bg-success' : (status.isWorst ? 'bg-danger' : 'bg-warning text-dark')}"
+                          class="badge diff-badge {status.isBest ? 'bg-success' : (status.isWorst ? 'bg-danger' : 'bg-warning text-dark')}"
                           style="font-size: 0.6rem; padding: 1px 4px;"
                         >
                           {status.badge}
@@ -698,7 +717,7 @@
                           {#if badges.length > 0}
                             <div class="d-flex gap-1 justify-content-center">
                               {#each badges as b}
-                                <span class="badge {b.color}" title={b.name}>{b.label}</span>
+                                <span class="badge speed" title={b.name}>{b.label}</span>
                               {/each}
                             </div>
                           {/if}
@@ -773,8 +792,7 @@
                         {@const headers = [...val.matchAll(/(\d+)\*(\S+)/g)]}
                         {#each headers as [, count, rawSpeed]}
                           {@const speed = rawSpeed.toUpperCase()}
-                          {@const badgeColor = speed.includes('40G') ? 'bg-warning text-dark' : (speed.includes('20G') ? 'bg-success' : (speed.includes('10G') ? 'bg-primary' : (speed.includes('5G') ? 'bg-info text-dark' : 'bg-secondary')))}
-                          <span class="d-inline-block mx-1">{count}x <span class="badge {badgeColor}">{speed}</span></span>
+                          <span class="d-inline-block mx-1">{count}x <span class="badge speed">{speed}</span></span>
                         {:else}
                           <span>{val}</span>
                         {/each}
@@ -798,9 +816,9 @@
                               <div class="d-flex align-items-center">
                                 <span class="me-2 text-secondary fw-bold" style="width: 20px; text-align: right; font-size: 0.85em;">A:</span>
                                 <div class="d-flex gap-1 align-items-center flex-wrap">
-                                  {#if typeA['3.2_10g']}{typeA['3.2_10g']}x <span class="badge bg-primary">10G</span>{/if}
-                                  {#if typeA['3.2_5g']}{typeA['3.2_5g']}x <span class="badge bg-info text-dark">5G</span>{/if}
-                                  {#if typeA['2.0']}{typeA['2.0']}x <span class="badge bg-secondary">2.0</span>{/if}
+                                  {#if typeA['3.2_10g']}{typeA['3.2_10g']}x <span class="badge speed">10G</span>{/if}
+                                  {#if typeA['3.2_5g']}{typeA['3.2_5g']}x <span class="badge speed">5G</span>{/if}
+                                  {#if typeA['2.0']}{typeA['2.0']}x <span class="badge speed">2.0</span>{/if}
                                 </div>
                               </div>
                             {/if}
@@ -808,10 +826,10 @@
                               <div class="d-flex align-items-center">
                                 <span class="me-2 text-secondary fw-bold" style="width: 20px; text-align: right; font-size: 0.85em;">C:</span>
                                 <div class="d-flex gap-1 align-items-center flex-wrap">
-                                  {#if typeC['usb4_40g']}{typeC['usb4_40g']}x <span class="badge bg-warning text-dark">40G</span>{/if}
-                                  {#if typeC['3.2_20g']}{typeC['3.2_20g']}x <span class="badge bg-success">20G</span>{/if}
-                                  {#if typeC['3.2_10g']}{typeC['3.2_10g']}x <span class="badge bg-primary">10G</span>{/if}
-                                  {#if typeC['3.2_5g']}{typeC['3.2_5g']}x <span class="badge bg-info text-dark">5G</span>{/if}
+                                  {#if typeC['usb4_40g']}{typeC['usb4_40g']}x <span class="badge speed">40G</span>{/if}
+                                  {#if typeC['3.2_20g']}{typeC['3.2_20g']}x <span class="badge speed">20G</span>{/if}
+                                  {#if typeC['3.2_10g']}{typeC['3.2_10g']}x <span class="badge speed">10G</span>{/if}
+                                  {#if typeC['3.2_5g']}{typeC['3.2_5g']}x <span class="badge speed">5G</span>{/if}
                                 </div>
                               </div>
                             {/if}
@@ -916,7 +934,7 @@
                 >
                   {#if status && status.isDiff && status.badge}
                     <span
-                      class="badge position-absolute top-0 end-0 m-1 {status.isBest ? 'bg-success' : (status.isWorst ? 'bg-danger' : 'bg-warning text-dark')}"
+                      class="badge diff-badge {status.isBest ? 'bg-success' : (status.isWorst ? 'bg-danger' : 'bg-warning text-dark')}"
                       style="font-size: 0.6rem; padding: 1px 4px;"
                     >
                       {status.badge}
@@ -974,7 +992,7 @@
                     {#if parseM2Generations(val).length > 0}
                       <div class="d-flex flex-column gap-1 align-items-center font-monospace">
                         {#each parseM2Generations(val) as gen}
-                          <span class="badge {m2GenBadgeClass(gen)}">{gen}</span>
+                          <span class="badge {m2GenBadgeClass(gen)}">{m2GenLabel(gen)}</span>
                         {/each}
                       </div>
                     {:else}
@@ -1039,11 +1057,11 @@
                 style="cursor: pointer; user-select: none;"
                 title="Click to {collapsedSections.has(section.id) ? 'expand' : 'collapse'} {section.title}"
               >
-                <th colspan={comparedBoards.length + 1} class="text-uppercase fw-bold text-primary px-3 py-2">
-                  <span class="sticky-section-title">
+                <th colspan={comparedBoards.length + 1} class="fw-bold px-3 py-2">
+                  <button type="button" class="sticky-section-title" aria-expanded={!collapsedSections.has(section.id)}>
                     <i class="bi {collapsedSections.has(section.id) ? 'bi-chevron-right' : 'bi-chevron-down'} me-1"></i>
                     {section.title}
-                  </span>
+                  </button>
                 </th>
               </tr>
 
@@ -1088,6 +1106,24 @@
 />
 
 <style>
+  .diff-badge {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  tr:has(.diff-badge) > td {
+    padding-top: 1.45rem;
+  }
+  @media (min-width: 768px) {
+    .compare-table-container table {
+      table-layout: fixed;
+      width: max(100%, calc(190px + var(--board-count) * 215px));
+    }
+    .compare-table-container tbody td:not(.row-label) {
+      overflow-wrap: anywhere;
+    }
+  }
   .board-name {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -1097,19 +1133,24 @@
     position: sticky;
     left: 0;
     z-index: 25;
-    background-color: #0d1117 !important;
+    background-color: var(--ground) !important;
     box-shadow: 2px 0 6px rgba(0, 0, 0, 0.45);
   }
   .row-label {
     position: sticky;
     left: 0;
     z-index: 15;
-    background-color: #161b22 !important;
+    background-color: var(--surface) !important;
     box-shadow: 2px 0 6px rgba(0, 0, 0, 0.45);
     min-width: 170px;
     max-width: 220px;
   }
   .sticky-section-title {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     position: sticky;
     left: 1rem;
     display: inline-flex;
@@ -1117,7 +1158,16 @@
     max-width: calc(100vw - 32px);
   }
   .compare-table-container {
-    -webkit-overflow-scrolling: touch;
+    max-height: calc(100dvh - 16px);
+    overscroll-behavior: auto;
+  }
+  .compare-table-container thead th {
+    position: sticky;
+    top: var(--head-offset, 0);
+    z-index: 30;
+  }
+  .compare-table-container thead th:first-child {
+    z-index: 35;
   }
   @media (max-width: 767.98px) {
     .compare-table-container {
@@ -1180,14 +1230,11 @@
     }
   }
   .hover-primary:hover {
-    color: #0d6efd !important;
+    color: var(--accent) !important;
     text-decoration: underline !important;
   }
   .section-header-row {
     transition: background-color 0.15s ease-in-out;
-  }
-  .section-header-row:hover th {
-    color: #38bdf8 !important;
   }
   .hover-zoom {
     transition: transform 0.15s ease, filter 0.15s ease;
@@ -1201,7 +1248,7 @@
   }
   .hover-search-item:hover,
   .hover-search-item:focus {
-    background-color: rgba(13, 110, 253, 0.25) !important;
+    background-color: var(--line) !important;
   }
 
   /* USB Icon Colors */

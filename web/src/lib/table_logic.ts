@@ -1,3 +1,4 @@
+import { wifiGeneration } from '$lib/utils/diff_analyzer';
 import { safeString, safeNumber, safeArray, type Motherboard, type ScorecardSpecs } from './types';
 
 export { safeString, safeNumber, safeArray, type Motherboard, type ScorecardSpecs };
@@ -55,6 +56,11 @@ export function getNestedValue(obj: any, path: string): string {
   }
 
   return '-';
+}
+
+/** Only real URLs: the workbook stores text such as "None" for boards without a photo. */
+export function imageUrl(...candidates: unknown[]): string {
+  return (candidates.find((c) => typeof c === 'string' && /^(\/|https?:)/.test(c)) as string) ?? '';
 }
 
 export function chipsetBadgeClass(chipset: string): string {
@@ -243,10 +249,7 @@ export function matchesQuickFilters(mobo: any, quickFilters: QuickFilters = {}):
     if (usb4Count <= 0) return false;
   }
   if (quickFilters.wifi7) {
-    const hasWifi7 =
-      (mobo.typed?.wireless || '').includes('7') ||
-      (mobo.specs?._scorecard?.wireless || '').includes('7');
-    if (!hasWifi7) return false;
+    if (wifiGeneration(mobo.typed?.wireless || mobo.specs?._scorecard?.wireless || '') !== 7) return false;
   }
   if (quickFilters.x8x8) {
     if (!matchesX8X8(mobo)) return false;
@@ -342,8 +345,10 @@ export function sortMobos(
     let aVal = read(a);
     let bVal = read(b);
 
-    aVal = aVal === '-' ? '' : aVal;
-    bVal = bVal === '-' ? '' : bVal;
+    // Boards without a value go last, whichever way the column is sorted
+    const aMissing = aVal === '' || aVal === '-';
+    const bMissing = bVal === '' || bVal === '-';
+    if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
 
     // Numeric currency parsing if price or MSRP
     const isPrice =
@@ -353,8 +358,10 @@ export function sortMobos(
       bVal.startsWith('$');
 
     if (isPrice) {
-      const numA = safeNumber(aVal, Infinity);
-      const numB = safeNumber(bVal, Infinity);
+      const numA = safeNumber(aVal, NaN);
+      const numB = safeNumber(bVal, NaN);
+      // "OEM-only" is not a price either
+      if (Number.isNaN(numA) || Number.isNaN(numB)) return Number(Number.isNaN(numA)) - Number(Number.isNaN(numB));
       return sort.direction === 'asc' ? numA - numB : numB - numA;
     }
 
@@ -505,15 +512,20 @@ export function parseM2Generations(val: unknown): string[] {
   return tokens.filter(Boolean);
 }
 
+/** Spell out the workbook's M.2 notation: "2*5x4" becomes "2× Gen 5 x4". */
+export function m2GenLabel(gen: string): string {
+  return gen.replace(/^(\d+)\*(\d)x(\d+)$/, '$1× Gen $2 x$3');
+}
+
 /**
  * Return appropriate badge color class for M.2 generation string.
  */
 export function m2GenBadgeClass(gen: string): string {
   if (!gen) return 'bg-secondary';
-  if (gen.includes('5x') || gen.includes('*5') || gen.startsWith('5')) return 'bg-primary text-white';
-  if (gen.includes('4x') || gen.includes('*4') || gen.startsWith('4')) return 'bg-info text-dark';
-  if (gen.includes('3x') || gen.includes('*3') || gen.startsWith('3')) return 'bg-secondary text-light';
-  return 'bg-dark border border-secondary text-light';
+  if (gen.includes('5x') || gen.includes('*5') || gen.startsWith('5')) return 'speed';
+  if (gen.includes('4x') || gen.includes('*4') || gen.startsWith('4')) return 'speed';
+  if (gen.includes('3x') || gen.includes('*3') || gen.startsWith('3')) return 'speed';
+  return 'speed';
 }
 
 /**

@@ -150,7 +150,12 @@ def build_data(output_dir: str = "data", excel_path: str = EXCEL_FILE) -> tuple[
     }
 
     with open(boards_path, "w", encoding="utf-8") as f:
-        json.dump(motherboards, f, indent=2)
+        # `specs._typed` duplicates `typed`; the site only reads the latter.
+        slim = [
+            {**m, "specs": {k: v for k, v in m["specs"].items() if k != "_typed"}}
+            for m in motherboards
+        ]
+        json.dump(slim, f, separators=(",", ":"), ensure_ascii=False)
 
     with open(schema_path, "w", encoding="utf-8") as f:
         json.dump(schema, f, indent=2)
