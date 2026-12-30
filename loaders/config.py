@@ -29,17 +29,10 @@ SKIP_HEADER_PATTERNS = [
 # Special identity columns that should remain flat (not hierarchical)
 IDENTITY_COLUMNS = ['Brand', 'Model', 'Chipset']
 
-# Filesystem directory that extracted rear I/O images are written to.
-# Overridable via MOBO_IO_IMAGE_DIR so the test suite can redirect extraction
-# to a temp dir instead of writing into the served static assets.
-# Note: this is the *write* location only -- the URL the app serves them from
-# is always /static/img/io/.
-IO_IMAGE_DIR = os.environ.get(
-    "MOBO_IO_IMAGE_DIR", os.path.join("static", "img", "io")
-)
+# Everything the site serves lives under web/static and is committed.
+STATIC_DIR = os.path.join("web", "static")
+DATA_DIR = os.path.join(STATIC_DIR, "data")
 
-# Filesystem directory that motherboard PCB images are located in.
-# Overridable via MOBO_BOARD_IMAGE_DIR.
-BOARD_IMAGE_DIR = os.environ.get(
-    "MOBO_BOARD_IMAGE_DIR", os.path.join("static", "img", "boards")
-)
+# Overridable so the tests do not write into the served files.
+IO_IMAGE_DIR = os.environ.get("MOBO_IO_IMAGE_DIR", os.path.join(STATIC_DIR, "img", "io"))
+BOARD_IMAGE_DIR = os.environ.get("MOBO_BOARD_IMAGE_DIR", os.path.join(STATIC_DIR, "img", "boards"))

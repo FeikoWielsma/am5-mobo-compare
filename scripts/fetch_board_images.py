@@ -11,9 +11,9 @@ using anti-ban measures:
   - Thread-safe caching manifest tracking
 
 Outputs:
-  - static/img/boards/{id}_board.webp
-  - static/img/boards/{id}_board_thumb.webp
-  - static/img/boards/manifest.json
+  - web/static/img/boards/{id}_board.webp
+  - web/static/img/boards/{id}_board_thumb.webp
+  - web/static/img/boards/manifest.json
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("fetch_board_images")
 
-DEFAULT_OUTPUT_DIR = os.path.join("static", "img", "boards")
+DEFAULT_OUTPUT_DIR = os.path.join("web", "static", "img", "boards")
 MANIFEST_FILENAME = "manifest.json"
 
 # Common negative terms to reject dummy/placeholder/icon images
@@ -522,7 +522,7 @@ def partition_boards_by_domain(boards: list[dict[str, Any]]) -> dict[str, list[d
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch AM5 motherboard PCB photographs concurrently.")
-    parser.add_argument("--boards-file", default="data/boards.json", help="Path to boards.json")
+    parser.add_argument("--boards-file", default="web/static/data/boards.json", help="Path to boards.json")
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help="Destination directory for images")
     parser.add_argument("--limit", type=int, default=0, help="Maximum number of boards to process total (0 = all)")
     parser.add_argument("--brand", default="", help="Filter by manufacturer brand (e.g. ASRock, ASUS, Gigabyte, MSI)")

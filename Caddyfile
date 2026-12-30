@@ -6,7 +6,16 @@
 	@immutable path /_app/immutable/*
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
 
-	# SPA fallback: try exact file, else serve index.html
-	try_files {path} /index.html
-	file_server
+	# Fills in the board names for link previews; see web/scripts/link-previews.mjs
+	handle /compare {
+		rewrite * /compare.html
+		templates
+		file_server
+	}
+
+	# A real file, then a board's own page, then the app
+	handle {
+		try_files {path} {path}.html /index.html
+		file_server
+	}
 }

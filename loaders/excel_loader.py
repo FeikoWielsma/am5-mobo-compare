@@ -11,9 +11,12 @@ Functions:
     load_data: Main entry point for loading all motherboard data
 """
 
+import hashlib
+import io
+import json
 import os
-import pandas as pd
 import openpyxl
+from PIL import Image
 import warnings
 import re
 
@@ -254,27 +257,14 @@ def load_data():
                 nested_specs = unflatten_record(clean_record)
                 nested_specs['_typed'] = typed_record
 
-                # Check for board image photo in static/img/boards/
+                # Look for a photo of the board
                 from .config import BOARD_IMAGE_DIR
                 board_img_dir = os.environ.get("MOBO_BOARD_IMAGE_DIR", BOARD_IMAGE_DIR)
-                webp_board = f"{unique_id}_board.webp"
-                png_board = f"{unique_id}_board.png"
-                board_img_file = None
-                if os.path.exists(os.path.join(board_img_dir, webp_board)):
-                    board_img_file = webp_board
-                elif os.path.exists(os.path.join(board_img_dir, png_board)):
-                    board_img_file = png_board
+                board_img_file = f"{unique_id}_board.webp"
 
-                if board_img_file:
-                    board_img_url = f"/static/img/boards/{board_img_file}"
-                    webp_thumb = f"{unique_id}_board_thumb.webp"
-                    png_thumb = f"{unique_id}_board_thumb.png"
-                    if os.path.exists(os.path.join(board_img_dir, webp_thumb)):
-                        board_thumb_url = f"/static/img/boards/{webp_thumb}"
-                    elif os.path.exists(os.path.join(board_img_dir, png_thumb)):
-                        board_thumb_url = f"/static/img/boards/{png_thumb}"
-                    else:
-                        board_thumb_url = board_img_url
+                if os.path.exists(os.path.join(board_img_dir, board_img_file)):
+                    board_img_url = f"/img/boards/{board_img_file}"
+                    board_thumb_url = f"/img/boards/{unique_id}_board_thumb.webp"
 
                     typed_record['board_image'] = board_img_url
                     typed_record['board_image_thumb'] = board_thumb_url
@@ -419,124 +409,59 @@ def load_lan_lookup():
         return {}
 
 
+def _save_io_photo(source: bytes, unique_id: str, output_dir: str, hashes: dict) -> None:
+    """Write the photo and its thumbnail as WebP, unless this exact photo is already there."""
+    full = os.path.join(output_dir, f"{unique_id}_io.webp")
+    thumb = os.path.join(output_dir, f"{unique_id}_io_thumb.webp")
+    digest = hashlib.sha1(source).hexdigest()
+    if hashes.get(unique_id) == digest and os.path.exists(full) and os.path.exists(thumb):
+        return
+
+    with Image.open(io.BytesIO(source)) as photo:
+        image = photo if photo.mode in ("RGB", "RGBA") else photo.convert("RGBA")
+        for path, size in ((full, 1600), (thumb, 200)):
+            copy = image.copy()
+            copy.thumbnail((size, size), Image.Resampling.LANCZOS)
+            copy.save(path, "WEBP", quality=85)
+    hashes[unique_id] = digest
+
+
 def process_sheet_images(worksheet, records, cols_info, sheet_name, ids_by_row):
     """
-    Extracts floating images from worksheet and maps them to records.
-    Saves images to static/img/io/{id}_io.png
+    Save the photos in the Rear I/O column and put their URLs on the records.
+
+    hashes.json remembers which photo each file came from, so a rebuild leaves
+    unchanged files alone and the weekly update only commits real changes.
     """
-    import os
-    from PIL import Image
-    import io
-
-    # Find Rear I/O Image column index
-    io_col_idx = -1
-    io_key = ""
-    for c in cols_info:
-        if 'Rear I/O Image' in c['key']:
-            io_col_idx = c['col_idx'] + 1 # 1-based
-            io_key = c['key']
-            break
-    
-    if io_col_idx == -1:
-        return
-
-    # Create output dir
     from loaders.config import IO_IMAGE_DIR
-    output_dir = IO_IMAGE_DIR
-    os.makedirs(output_dir, exist_ok=True)
-    
-    # Map row_idx to record for fast lookup
-    row_map = {r['_row_idx']: r for r in records}
-    
-    # Check for images
-    if not hasattr(worksheet, '_images'):
+
+    column = next((c for c in cols_info if 'Rear I/O Image' in c['key']), None)
+    if column is None or not hasattr(worksheet, '_images'):
         return
 
-    print(f"  Processing {len(worksheet._images)} images for Rear I/O...")
-    
-    for img in worksheet._images:
-        # Check anchor
-        anchor = img.anchor
-        # Handle different anchor types (OneCell vs TwoCell)
-        # We need the top-left cell (from)
-        col = -1
-        row = -1
-        
-        if hasattr(anchor, '_from'):
-             col = anchor._from.col + 1 # Convert to 1-based
-             row = anchor._from.row + 1
-        
-        # Check if in target column (allow small tolerance if needed, but exact col is safer)
-        # Some cols might be merged, but anchor usually points to top-left.
-        # Let's match exact column of the header.
-        if col == io_col_idx:
-             # Find record
-             if row in row_map:
-                 record = row_map[row]
-                 # Same id the record gets -- computed once by the caller.
-                 unique_id = ids_by_row[row]
+    os.makedirs(IO_IMAGE_DIR, exist_ok=True)
+    hashes_path = os.path.join(IO_IMAGE_DIR, "hashes.json")
+    hashes = {}
+    if os.path.exists(hashes_path):
+        with open(hashes_path, encoding="utf-8") as f:
+            hashes = json.load(f)
 
-                 filename = f"{unique_id}_io.png"
-                 filepath = os.path.join(output_dir, filename)
-                 
-                 try:
-                     # Save image
-                     # img.ref is the PIL image or bytes? openpyxl Image has .ref (BytesIO) or .path
-                     # Actually openpyxl.drawing.image.Image usually wraps PIL
-                     
-                     pil_img = None
-                     if hasattr(img, 'ref') and img.ref: # BytesIO
-                         pil_img = Image.open(img.ref)
-                     elif hasattr(img, 'image'): # Sometimes .image attribute
-                         pil_img = img.image
-                     elif hasattr(img, 'fp'):
-                         pil_img = Image.open(img.fp)
-                     else:
-                         # Attempt to construct from binary data if possible, or skip
-                         pass
-                     
-                     if pil_img:
-                        # Convert to RGB if needed (e.g. if RGBA/P) - PNG supports RGBA though
-                        pil_img.save(filepath, "PNG")
-                        
-                        # Generate WebP thumbnail (~200px max, preserving aspect ratio)
-                        thumb_filename = f"{unique_id}_io_thumb.webp"
-                        thumb_filepath = os.path.join(output_dir, thumb_filename)
-                        try:
-                            thumb_img = pil_img.copy()
-                            thumb_img.thumbnail((200, 200), Image.Resampling.LANCZOS)
-                            if thumb_img.mode not in ("RGB", "RGBA"):
-                                thumb_img = thumb_img.convert("RGBA")
-                            thumb_img.save(thumb_filepath, "WEBP", quality=85)
-                            web_path_thumb = f"/static/img/io/{thumb_filename}"
-                            record[f"{io_key} Thumb"] = web_path_thumb
-                        except Exception as thumb_err:
-                            print(f"    Failed to save thumbnail for row {row}: {thumb_err}")
+    records_by_row = {r['_row_idx']: r for r in records}
+    for image in worksheet._images:
+        start = getattr(image.anchor, '_from', None)
+        # Anchors count from 0, record rows from 1
+        if start is None or start.col != column['col_idx'] or start.row + 1 not in records_by_row:
+            continue
+        record = records_by_row[start.row + 1]
+        unique_id = ids_by_row[start.row + 1]
+        try:
+            _save_io_photo(image.ref.getvalue(), unique_id, IO_IMAGE_DIR, hashes)
+        except Exception as error:
+            print(f"    Could not save the rear I/O photo of {unique_id}: {error}")
+            continue
+        record[column['key']] = f"/img/io/{unique_id}_io.webp"
+        record[f"{column['key']} Thumb"] = f"/img/io/{unique_id}_io_thumb.webp"
 
-                        # Update record with relative web path
-                        # Use forward slashes for URL
-                        web_path = f"/static/img/io/{filename}"
-                        record[io_key] = web_path
-                 except Exception as e:
-                     print(f"    Failed to save image for row {row}: {e}")
-
-
-
-if __name__ == "__main__":
-    # Test loading
-    mobos, structure = load_data()
-    print(f"\nLoaded {len(mobos)} motherboards")
-    
-    if mobos:
-        print("\nSample motherboard:")
-        sample = mobos[0]
-        print(f"  ID: {sample['id']}")
-        print(f"  Brand: {sample['brand']}")
-        print(f"  Model: {sample['model']}")
-        print(f"  Chipset: {sample['chipset']}")
-        print(f"  Specs keys: {list(sample['specs'].keys())[:5]}...")
-    
-    if structure:
-        import json
-        print("\nHeader tree sample (first 2 nodes):")
-        print(json.dumps(structure[:2], indent=2))
+    with open(hashes_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(dict(sorted(hashes.items())), f, indent=0)
+        f.write("\n")

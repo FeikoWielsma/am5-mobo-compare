@@ -10,21 +10,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from loaders.excel_loader import load_data
 from loaders.data_transformer import unflatten_record
-from models.database import DotWrapper
 from scripts.build_data import build_data
 
 
-def test_build_data_rejects_lfs_pointer(tmp_path, monkeypatch):
+def test_build_data_rejects_a_file_that_is_not_a_workbook(tmp_path, monkeypatch):
     workbook = tmp_path / "boards.xlsx"
-    workbook.write_text(
-        "version https://git-lfs.github.com/spec/v1\n"
-        "oid sha256:" + "0" * 64 + "\n"
-        "size 177776431\n",
-        encoding="utf-8",
-    )
+    workbook.write_text("<html>Sorry, try again later</html>", encoding="utf-8")
     monkeypatch.setattr("loaders.excel_loader.EXCEL_FILE", str(workbook))
 
-    with pytest.raises(RuntimeError, match="Git LFS spreadsheet"):
+    with pytest.raises(RuntimeError, match="fetch_sheet"):
         build_data(output_dir=str(tmp_path / "output"), excel_path=str(workbook))
 
 # Mock config to use a temp file
@@ -121,13 +115,6 @@ def test_full_pipeline_flow(temp_excel_file):
     # header_parser constructs the keys.
     # We should verify the comment exists in the nested structure
     
-    # Verify DotWrapper Access (Simulation of Template Usage)
-    dot = DotWrapper(specs)
-    
-    # Fuzzy access
-    assert dot.general.audio.codec == "ALC4080"
-    assert dot.power.vrm_configuration.vrm_vcore == "16+2"
-    
     # Check comment access?
     # Comments are usually stored with a suffix in the same dict
     # If the key was "VRM (VCore)", the comment key is "VRM (VCore)_comment"
@@ -141,6 +128,3 @@ def test_full_pipeline_flow(temp_excel_file):
     # It should be sibling to the value.
     assert 'VRM (VCore)_comment' in vrm_node
     assert vrm_node['VRM (VCore)_comment'] == "Good VRM"
-    
-    # Test DotWrapper access to comment
-    assert dot.power.vrm_configuration.vrm_vcore_comment == "Good VRM"

@@ -32,7 +32,6 @@
     onResetFilters?: () => void;
     onRemoveDynamicColumn: (colId: string) => void;
     onReplaceDynamicColumn: (colId: string) => void;
-    onShowColumnPicker: () => void;
     onOpenDetail: (board: any) => void;
     onToggleDropdown: (colId: string) => void;
     onCloseDropdown: () => void;
@@ -56,7 +55,6 @@
     onResetFilters,
     onRemoveDynamicColumn,
     onReplaceDynamicColumn,
-    onShowColumnPicker,
     onOpenDetail,
     onToggleDropdown,
     onCloseDropdown
@@ -101,7 +99,7 @@
   );
 
   const visibleBoards = $derived(getVisibleSlice(boards, virtualWindow));
-  const totalColCount = $derived(7 + dynamicColumns.length);
+  const totalColCount = $derived(5 + dynamicColumns.length);
 
   function ariaSort(col: string): 'ascending' | 'descending' | 'none' {
     if (sortState.column !== col) return 'none';
@@ -272,21 +270,6 @@
             </th>
           {/each}
 
-          <!-- Add Column Button Header -->
-          <th style="width: 50px;" class="text-center align-middle">
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-success py-0 px-2"
-              onclick={onShowColumnPicker}
-              title="Add dynamic column (+)"
-              aria-label="Add dynamic column"
-            >
-              <i class="bi bi-plus-lg"></i>
-            </button>
-          </th>
-
-          <!-- Row Actions Header -->
-          <th style="width: 80px;" class="text-center">Action</th>
         </tr>
 
         <!-- Row 2: Per-Column Filter Row -->
@@ -361,23 +344,6 @@
             </td>
           {/each}
 
-          <!-- Add Column Cell spacer -->
-          <td></td>
-
-          <!-- Actions: Clear button -->
-          <td class="text-center">
-            {#if hasActiveFilters && onResetFilters}
-              <button
-                type="button"
-                class="btn btn-link btn-sm text-warning p-0 text-decoration-none"
-                onclick={onResetFilters}
-                title="Clear all active filters"
-                style="font-size: 0.72rem;"
-              >
-                Clear All
-              </button>
-            {/if}
-          </td>
         </tr>
       </thead>
 
@@ -512,39 +478,6 @@
                 </td>
               {/each}
 
-              <!-- Add Column Cell spacer -->
-              <td></td>
-
-              <!-- Actions: Inspect & Compare -->
-              <td class="text-center">
-                <div class="btn-group btn-group-sm">
-                  <a
-                    href="/board/{board.id}"
-                    class="btn btn-outline-info btn-sm py-0 px-2"
-                    onclick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onOpenDetail(board);
-                    }}
-                    title="Quick inspect specs without leaving directory"
-                    aria-label="Inspect {board.brand} {board.model}"
-                  >
-                    <i class="bi bi-eye"></i>
-                  </a>
-                  <button
-                    type="button"
-                    class="btn btn-sm py-0 px-2 {isSelected ? 'btn-danger' : 'btn-outline-secondary'}"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      compareStore.toggle(board.id);
-                    }}
-                    title={isSelected ? 'Remove from compare' : 'Add to compare'}
-                    aria-label="{isSelected ? 'Remove' : 'Add'} {board.brand} {board.model} {isSelected ? 'from' : 'to'} compare"
-                  >
-                    <i class="bi {isSelected ? 'bi-check-lg' : 'bi-plus-lg'}"></i>
-                  </button>
-                </div>
-              </td>
             </tr>
           {/each}
 

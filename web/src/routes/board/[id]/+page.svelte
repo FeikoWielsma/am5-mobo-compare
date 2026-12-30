@@ -14,6 +14,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>{board ? `${board.brand} ${board.model}` : 'Board not found'} | AM5 DB</title>
+</svelte:head>
+
 {#if !board}
   <div class="container py-5 text-center">
     <h2 class="h4 text-danger mb-3">Motherboard Not Found</h2>

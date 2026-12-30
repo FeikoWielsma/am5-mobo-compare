@@ -707,3 +707,25 @@ def clean_record_values(record):
             # Convert to string, strip whitespace, replace newlines with spaces
             cleaned[key] = str(value).strip().replace('\n', ' ')
     return cleaned
+
+
+# Always shown in the catalog, or not meaningful as a column of their own.
+FIXED_COLUMNS = {
+    'Brand', 'Chipset', 'Model', 'Form Factor', 'Website', 'Rear I/O Image',
+    'Lane sharing indicators',  # colour-coded in the sheet, so there is no text to show
+}
+
+
+def drop_fixed_columns(tree):
+    """The header tree without FIXED_COLUMNS, and without groups that leaves empty."""
+    kept = []
+    for node in tree:
+        if node.get('name') in FIXED_COLUMNS:
+            continue
+        if 'children' in node:
+            children = drop_fixed_columns(node['children'])
+            if children:
+                kept.append({**node, 'children': children})
+        else:
+            kept.append(node)
+    return kept

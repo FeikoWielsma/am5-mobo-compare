@@ -263,35 +263,3 @@ def test_change_report_diffing():
     finally:
         if os.path.exists(temp_path):
             os.unlink(temp_path)
-
-
-# ============================================================================
-# 5. Data Artifacts Inspection
-# ============================================================================
-
-def test_generated_data_artifacts():
-    boards_path = os.path.join("data", "boards.json")
-    schema_path = os.path.join("data", "schema.json")
-    meta_path = os.path.join("data", "build-meta.json")
-
-    if not os.path.exists(boards_path):
-        from scripts.build_data import build_data
-        build_data()
-
-    assert os.path.exists(boards_path), "data/boards.json must exist"
-    assert os.path.exists(schema_path), "data/schema.json must exist"
-    assert os.path.exists(meta_path), "data/build-meta.json must exist"
-
-    with open(boards_path, "r", encoding="utf-8") as f:
-        boards = json.load(f)
-    assert len(boards) > 600, f"The workbook lost boards: got {len(boards)}"
-
-    sample = boards[0]
-    assert "id" in sample
-    assert "brand" in sample
-    assert "model" in sample
-    assert "chipset" in sample
-    assert "form_factor" in sample
-    assert "typed" in sample
-    assert isinstance(sample["typed"], dict)
-    assert "vrm_phases" in sample["typed"]

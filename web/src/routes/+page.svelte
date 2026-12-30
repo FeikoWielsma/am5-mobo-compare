@@ -14,8 +14,6 @@
     imageUrl,
     formFactorBadgeClass,
     matchesX8X8,
-    matchesWhiteTheme,
-    matchesBlackTheme,
     matchesGranularColor,
     matchesBackConnect,
     matchesTwoDimm,
@@ -55,16 +53,12 @@
   let filterUsb4 = $state(false);
   let filterWifi7 = $state(false);
   let filterX8X8 = $state(false);
-  let filterWhiteTheme = $state(false);
-  let filterBlackTheme = $state(false);
   let filterBackConnect = $state(false);
   let filterTwoDimm = $state(false);
   let selectedColorTheme = $state<string>('all');
   let showColorDropdown = $state(false);
 
   let x8Count = $derived(boards.filter((b) => matchesX8X8(b)).length);
-  let whiteCount = $derived(boards.filter((b) => matchesWhiteTheme(b)).length);
-  let blackCount = $derived(boards.filter((b) => matchesBlackTheme(b)).length);
   let btfCount = $derived(boards.filter((b) => matchesBackConnect(b)).length);
   let twoDimmCount = $derived(boards.filter((b) => matchesTwoDimm(b)).length);
 
@@ -72,27 +66,23 @@
     return boards.filter((b) => matchesGranularColor(b, theme)).length;
   }
 
-  function getColorThemeLabel(theme: string): string {
-    switch (theme) {
-      case 'stealth':
-        return 'Stealth / All-Black';
-      case 'white_pcb':
-        return 'Pure White PCB';
-      case 'white_heatsink':
-        return 'White/Silver HS';
-      case 'black_gold':
-        return 'Gold / Copper';
-      case 'black_red':
-        return 'Red / Orange';
-      case 'black_lime':
-        return 'Lime Green';
-      case 'black_blue':
-        return 'Blue / Cyan';
-      case 'gunmetal':
-        return 'Gunmetal / Gray';
-      default:
-        return 'Color / Theme';
-    }
+  type ColorTheme = { id: string; label: string; icon: string; color: string };
+  const COLOR_THEMES: ColorTheme[] = [
+    { id: 'stealth', label: 'All black', icon: 'bi-circle-fill', color: '#4a5159' },
+    { id: 'white', label: 'White or silver', icon: 'bi-circle-fill', color: '#f1f3f4' },
+    { id: 'white_pcb', label: 'White circuit board', icon: 'bi-circle-fill', color: '#f1f3f4' },
+    { id: 'white_heatsink', label: 'White or silver heatsinks', icon: 'bi-circle-fill', color: '#c9ced3' },
+    { id: 'gunmetal', label: 'Gray heatsinks', icon: 'bi-circle-fill', color: '#858d95' },
+    { id: 'black_gold', label: 'Dark with gold or copper', icon: 'bi-circle-half', color: '#e3b35c' },
+    { id: 'black_lime', label: 'Dark with lime green', icon: 'bi-circle-half', color: '#a4d65e' },
+    { id: 'black_red', label: 'Dark with red or orange', icon: 'bi-circle-half', color: '#e8683f' },
+    { id: 'black_blue', label: 'Dark with blue or cyan', icon: 'bi-circle-half', color: '#6fb1e0' }
+  ];
+
+  function pickColor(id: string) {
+    selectedColorTheme = id;
+    showColorDropdown = false;
+    saveStateToUrl();
   }
 
   // Sorting state
@@ -218,8 +208,6 @@
           usb4: filterUsb4,
           wifi7: filterWifi7,
           x8x8: filterX8X8,
-          whiteTheme: filterWhiteTheme,
-          blackTheme: filterBlackTheme,
           backConnect: filterBackConnect,
           twoDimm: filterTwoDimm,
           colorTheme: selectedColorTheme
@@ -241,8 +229,6 @@
           usb4: filterUsb4,
           wifi7: filterWifi7,
           x8x8: filterX8X8,
-          whiteTheme: filterWhiteTheme,
-          blackTheme: filterBlackTheme,
           backConnect: filterBackConnect,
           twoDimm: filterTwoDimm,
           colorTheme: selectedColorTheme
@@ -261,8 +247,6 @@
       filterUsb4 ||
       filterWifi7 ||
       filterX8X8 ||
-      filterWhiteTheme ||
-      filterBlackTheme ||
       filterBackConnect ||
       filterTwoDimm ||
       selectedColorTheme !== 'all'
@@ -297,8 +281,6 @@
     filterUsb4 = false;
     filterWifi7 = false;
     filterX8X8 = false;
-    filterWhiteTheme = false;
-    filterBlackTheme = false;
     filterBackConnect = false;
     filterTwoDimm = false;
     selectedColorTheme = 'all';
@@ -421,8 +403,6 @@
       if (filterPcie5) params.set('pcie5', '1');
       if (filterUsb4) params.set('usb4', '1');
       if (filterWifi7) params.set('wifi7', '1');
-      if (filterWhiteTheme) params.set('white', '1');
-      if (filterBlackTheme) params.set('black', '1');
       if (filterBackConnect) params.set('btf', '1');
       if (filterTwoDimm) params.set('twodimm', '1');
       if (selectedColorTheme && selectedColorTheme !== 'all') {
@@ -510,16 +490,13 @@
     if (params.get('pcie5') === '1' || params.get('p5') === '1') filterPcie5 = true;
     if (params.get('usb4') === '1' || params.get('u4') === '1') filterUsb4 = true;
     if (params.get('wifi7') === '1' || params.get('w7') === '1') filterWifi7 = true;
-    if (params.get('white') === '1') filterWhiteTheme = true;
-    if (params.get('black') === '1') filterBlackTheme = true;
+    // Links from before the colour buttons moved into the menu
+    if (params.get('white') === '1') selectedColorTheme = 'white';
+    if (params.get('black') === '1') selectedColorTheme = 'stealth';
     if (params.get('btf') === '1') filterBackConnect = true;
     if (params.get('twodimm') === '1') filterTwoDimm = true;
-    if (params.get('color')) {
-      const cTheme = params.get('color')!;
-      selectedColorTheme = cTheme;
-      if (cTheme === 'stealth') filterBlackTheme = true;
-      if (cTheme === 'white_pcb' || cTheme === 'white_heatsink') filterWhiteTheme = true;
-    }
+    const color = params.get('color');
+    if (COLOR_THEMES.some((t) => t.id === color)) selectedColorTheme = color!;
 
     const sortParam = params.get('sort');
     if (sortParam) {
@@ -590,6 +567,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>AM5 motherboard database</title>
+</svelte:head>
+
 <svelte:window
   onkeydown={onKeyDown}
   onclick={() => {
@@ -626,6 +607,14 @@
         title="Copy shareable link with active filters and columns"
       >
         <i class="bi {shareCopied ? 'bi-check2' : 'bi-share'} me-1"></i>{shareCopied ? 'Copied!' : 'Share View'}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-success flex-shrink-0 text-nowrap d-md-none"
+        onclick={() => openColumnPicker()}
+      >
+        <i class="bi bi-plus-lg"></i> Add Column
       </button>
 
       <button
@@ -682,46 +671,6 @@
         <i class="bi bi-wifi"></i> Wi-Fi 7
       </button>
 
-      <button
-        type="button"
-        class="btn btn-sm flex-shrink-0 text-nowrap {filterWhiteTheme && selectedColorTheme === 'all' ? 'btn-light text-dark fw-bold shadow' : 'btn-outline-secondary'}"
-        onclick={() => {
-          filterWhiteTheme = !filterWhiteTheme;
-          if (filterWhiteTheme) {
-            filterBlackTheme = false;
-            selectedColorTheme = 'all';
-          }
-          saveStateToUrl();
-        }}
-        title="Filter White and Silver themed motherboards"
-      >
-        <i class="bi bi-palette text-light"></i> White / Silver
-        <span class="badge {filterWhiteTheme && selectedColorTheme === 'all' ? 'bg-dark text-light' : 'bg-secondary-subtle text-secondary-emphasis'} ms-1" style="font-size: 0.7rem;">
-          {whiteCount}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="btn btn-sm flex-shrink-0 text-nowrap {filterBlackTheme && selectedColorTheme === 'stealth' ? 'btn-dark text-white border-light fw-bold shadow' : 'btn-outline-secondary'}"
-        onclick={() => {
-          filterBlackTheme = !filterBlackTheme;
-          if (filterBlackTheme) {
-            filterWhiteTheme = false;
-            selectedColorTheme = 'stealth';
-          } else if (selectedColorTheme === 'stealth') {
-            selectedColorTheme = 'all';
-          }
-          saveStateToUrl();
-        }}
-        title="Filter true stealth / monochrome all-black motherboards"
-      >
-        <i class="bi bi-moon-stars-fill text-secondary"></i> All-Black
-        <span class="badge {filterBlackTheme && selectedColorTheme === 'stealth' ? 'bg-light text-dark' : 'bg-secondary-subtle text-secondary-emphasis'} ms-1" style="font-size: 0.7rem;">
-          {blackCount}
-        </span>
-      </button>
-
       <!-- Granular Color & Aesthetic Dropdown -->
       <div class="dropdown d-inline-block position-relative flex-shrink-0">
         <button
@@ -733,7 +682,7 @@
           }}
           title="Filter motherboards by specific color aesthetics and accents"
         >
-          <i class="bi bi-palette2"></i> {getColorThemeLabel(selectedColorTheme)}
+          <i class="bi bi-palette2"></i> {COLOR_THEMES.find((t) => t.id === selectedColorTheme)?.label ?? 'Color'}
           {#if selectedColorTheme !== 'all'}
             <span class="badge bg-dark text-white ms-1" style="font-size: 0.7rem;">
               {colorThemeCount(selectedColorTheme)}
@@ -750,170 +699,16 @@
             onclick={(e) => e.stopPropagation()}
             onkeydown={(e) => e.stopPropagation()}
           >
-            <div class="px-3 py-1 d-flex justify-content-between align-items-center">
-              <span class="small fw-bold text-light text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                Aesthetic Presets
-              </span>
-              {#if selectedColorTheme !== 'all'}
-                <button
-                  type="button"
-                  class="btn btn-link btn-sm text-warning p-0 text-decoration-none"
-                  style="font-size: 0.7rem;"
-                  onclick={() => {
-                    selectedColorTheme = 'all';
-                    filterBlackTheme = false;
-                    filterWhiteTheme = false;
-                    showColorDropdown = false;
-                    saveStateToUrl();
-                  }}
-                >
-                  Clear
-                </button>
-              {/if}
-            </div>
-            <div class="dropdown-divider border-secondary my-1"></div>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'all' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'all';
-                filterBlackTheme = false;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span>All Aesthetics</span>
-              <span class="text-secondary small">{boards.length}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'stealth' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'stealth';
-                filterBlackTheme = true;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-moon-stars-fill text-secondary me-1.5"></i> Stealth / All-Black</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('stealth')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'white_pcb' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'white_pcb';
-                filterWhiteTheme = true;
-                filterBlackTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-square-fill text-light me-1.5"></i> Pure White PCB</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('white_pcb')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'white_heatsink' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'white_heatsink';
-                filterWhiteTheme = true;
-                filterBlackTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-palette text-light me-1.5"></i> White / Silver Heatsinks</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('white_heatsink')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'gunmetal' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'gunmetal';
-                filterWhiteTheme = false;
-                filterBlackTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-circle-half text-secondary me-1.5"></i> Gunmetal / Gray Heatsinks</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('gunmetal')}</span>
-            </button>
-
-            <div class="dropdown-divider border-secondary my-1"></div>
-            <div class="px-3 py-1">
-              <span class="small fw-bold text-secondary text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.05em;">
-                Dark + Colorful Accents
-              </span>
-            </div>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'black_gold' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'black_gold';
-                filterBlackTheme = false;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-circle-fill text-warning me-1.5"></i> Gold / Copper Accents</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_gold')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'black_lime' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'black_lime';
-                filterBlackTheme = false;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-circle-fill me-1.5" style="color: #a4d65e;"></i> Lime Green Accents</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_lime')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'black_red' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'black_red';
-                filterBlackTheme = false;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-circle-fill me-1.5" style="color: #e8683f;"></i> Red / Orange Accents</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_red')}</span>
-            </button>
-
-            <button
-              type="button"
-              class="dropdown-item small text-light d-flex justify-content-between align-items-center py-1.5 {selectedColorTheme === 'black_blue' ? 'active' : ''}"
-              onclick={() => {
-                selectedColorTheme = 'black_blue';
-                filterBlackTheme = false;
-                filterWhiteTheme = false;
-                showColorDropdown = false;
-                saveStateToUrl();
-              }}
-            >
-              <span><i class="bi bi-circle-fill me-1.5" style="color: #6fb1e0;"></i> Blue / Cyan Accents</span>
-              <span class="badge bg-secondary-subtle text-secondary-emphasis" style="font-size: 0.68rem;">{colorThemeCount('black_blue')}</span>
-            </button>
+            {#each [{ id: 'all', label: 'Any color', icon: 'bi-circle', color: 'inherit' }, ...COLOR_THEMES] as theme (theme.id)}
+              <button
+                type="button"
+                class="dropdown-item small d-flex justify-content-between align-items-center gap-3 py-1.5 {selectedColorTheme === theme.id ? 'active' : ''}"
+                onclick={() => pickColor(theme.id)}
+              >
+                <span><i class="bi {theme.icon} me-1.5" style="color: {theme.color};" aria-hidden="true"></i>{theme.label}</span>
+                <span class="text-secondary small">{theme.id === 'all' ? boards.length : colorThemeCount(theme.id)}</span>
+              </button>
+            {/each}
           </div>
         {/if}
       </div>
@@ -1194,7 +989,6 @@
     onResetFilters={resetFilters}
     onRemoveDynamicColumn={removeDynamicColumn}
     onReplaceDynamicColumn={(id) => openColumnPicker(id)}
-    onShowColumnPicker={() => openColumnPicker()}
     onOpenDetail={openDetail}
     onToggleDropdown={(id) => (openDropdownId = openDropdownId === id ? null : id)}
     onCloseDropdown={() => (openDropdownId = null)}

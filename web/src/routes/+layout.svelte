@@ -9,10 +9,6 @@
   onMount(() => document.getElementById('boot')?.remove());
 </script>
 
-<svelte:head>
-  <title>AM5 Motherboard Comparison</title>
-</svelte:head>
-
 <div class="min-vh-100 d-flex flex-column app-wrapper">
   <!-- Top Navbar (Non-sticky: scrolls away so sticky search toolbar takes top position) -->
   <nav class="navbar navbar-dark bg-black border-bottom border-secondary px-2 px-sm-3 py-2">

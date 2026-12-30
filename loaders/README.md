@@ -5,14 +5,14 @@ This package handles parsing AM5 motherboard data from complex Excel spreadsheet
 ## Architecture
 
 ```
-Excel File → Header Parser → Data Transformer → SQLite JSON
+Excel File → Header Parser → Data Transformer → web/static/data
 ```
 
 The pipeline:
 1. **Excel File**: Multi-level merged headers with motherboard specifications
 2. **Header Parser**: Detects and parses hierarchical headers
 3. **Data Transformer**: Converts flat data to nested JSON
-4. **SQLite JSON**: Stores in database for Flask app access
+4. **`scripts/build_data.py`**: Writes the JSON files the site loads
 
 ## Excel Format
 

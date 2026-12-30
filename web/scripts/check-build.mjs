@@ -6,10 +6,8 @@ const buildDir = join(import.meta.dirname, '..', 'build');
 const dataFiles = [
   'boards.json',
   'build-meta.json',
-  'compare-layout.json',
   'features.json',
-  'structure.json',
-  'ui-metadata.json'
+  'structure.json'
 ];
 
 for (const name of dataFiles) {

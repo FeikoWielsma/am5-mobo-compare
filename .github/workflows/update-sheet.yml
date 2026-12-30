@@ -1,0 +1,77 @@
+name: Update from the sheet
+
+# Downloads the Thriplerex spreadsheet and, if any board changed and every
+# check passes, pushes the new data to main. That push deploys the site.
+on:
+  schedule:
+    - cron: '17 5 * * 1' # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: update-sheet
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Download the sheet and rebuild the data
+        run: |
+          uv run python scripts/fetch_sheet.py
+          uv run python scripts/build_data.py | tee /tmp/result.txt
+          echo "summary=$(tail -n 1 /tmp/result.txt)" >> "$GITHUB_ENV"
+
+      - name: Look for changes
+        id: diff
+        run: |
+          git add web/static
+          git diff --cached --quiet && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check the data and the site
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          uv run pytest -q
+          cd web
+          pnpm install --frozen-lockfile
+          pnpm run check
+          pnpm run test
+          pnpm run build
+          node scripts/check-build.mjs
+          cd ..
+          uv run playwright install --with-deps chromium
+          uv run pytest -q -m browser
+
+      - name: Publish
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update data from the sheet" -m "$summary"
+          git push origin HEAD:main
+
+      - name: Report a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list --state open --search 'in:title "Weekly sheet update failed"' --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Failed again: $url"
+          else
+            gh issue create --title "Weekly sheet update failed" --body "The site still shows the previous data. Log: $url"
+          fi

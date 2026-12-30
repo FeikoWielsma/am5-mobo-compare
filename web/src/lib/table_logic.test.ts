@@ -261,12 +261,12 @@ describe('Aesthetic and Build-Theme Smart Filters', () => {
       specs: { Color: { Heatsink: { Primary: 'Black' }, PCB: { Primary: 'Black' } } }
     };
 
-    expect(matchesQuickFilters(whiteBoard, { whiteTheme: true })).toBe(true);
-    expect(matchesQuickFilters(silverBoard, { whiteTheme: true })).toBe(true);
-    expect(matchesQuickFilters(blackBoard, { whiteTheme: true })).toBe(false);
+    expect(matchesQuickFilters(whiteBoard, { colorTheme: 'white' })).toBe(true);
+    expect(matchesQuickFilters(silverBoard, { colorTheme: 'white' })).toBe(true);
+    expect(matchesQuickFilters(blackBoard, { colorTheme: 'white' })).toBe(false);
 
-    expect(matchesQuickFilters(blackBoard, { blackTheme: true })).toBe(true);
-    expect(matchesQuickFilters(whiteBoard, { blackTheme: true })).toBe(false);
+    expect(matchesQuickFilters(blackBoard, { colorTheme: 'stealth' })).toBe(true);
+    expect(matchesQuickFilters(whiteBoard, { colorTheme: 'stealth' })).toBe(false);
   });
 
   it('matches the back-connect form factors shown by the column filter', () => {
@@ -306,9 +306,9 @@ describe('Aesthetic and Build-Theme Smart Filters', () => {
       specs: { Color: { Heatsink: { Primary: 'Dark Gray', 'Text/Accent': 'Lime' }, PCB: { Primary: 'Black' } } }
     };
 
-    expect(matchesQuickFilters(stealthTaichi, { blackTheme: true })).toBe(true);
-    expect(matchesQuickFilters(goldTaichi, { blackTheme: true })).toBe(false);
-    expect(matchesQuickFilters(limeTomahawk, { blackTheme: true })).toBe(false);
+    expect(matchesQuickFilters(stealthTaichi, { colorTheme: 'stealth' })).toBe(true);
+    expect(matchesQuickFilters(goldTaichi, { colorTheme: 'stealth' })).toBe(false);
+    expect(matchesQuickFilters(limeTomahawk, { colorTheme: 'stealth' })).toBe(false);
   });
 
   it('matches granular color and aesthetic presets correctly', () => {

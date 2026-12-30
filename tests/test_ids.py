@@ -16,21 +16,14 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from loaders.ids import assert_unique_ids, make_mobo_id, slugify
-from models import get_engine, get_session_factory, Motherboard
 
 # The scheme replaced: {sheet}_{rowindex}_{model}
 OLD_POSITIONAL_ID = re.compile(r"^[A-Za-z0-9()]+_\d+_")
 
 
 @pytest.fixture(scope="module")
-def mobo_ids():
-    session = get_session_factory(get_engine())()
-    try:
-        ids = [m.id for m in session.query(Motherboard).all()]
-        assert ids, "database is empty -- run scripts/init_db.py"
-        return ids
-    finally:
-        session.close()
+def mobo_ids(boards):
+    return [b["id"] for b in boards]
 
 
 def test_id_is_independent_of_position():

@@ -86,8 +86,6 @@ export interface QuickFilters {
   usb4?: boolean;
   wifi7?: boolean;
   x8x8?: boolean;
-  whiteTheme?: boolean;
-  blackTheme?: boolean;
   backConnect?: boolean;
   twoDimm?: boolean;
   colorTheme?: string;
@@ -147,6 +145,8 @@ export function matchesGranularColor(mobo: any, theme: string): boolean {
   switch (theme) {
     case 'stealth':
       return matchesBlackTheme(mobo);
+    case 'white':
+      return matchesWhiteTheme(mobo);
     case 'white_pcb':
       return pcb.includes('white');
     case 'white_heatsink':
@@ -261,12 +261,6 @@ export function matchesQuickFilters(mobo: any, quickFilters: QuickFilters = {}):
   }
   if (quickFilters.x8x8) {
     if (!matchesX8X8(mobo)) return false;
-  }
-  if (quickFilters.whiteTheme) {
-    if (!matchesWhiteTheme(mobo)) return false;
-  }
-  if (quickFilters.blackTheme) {
-    if (!matchesBlackTheme(mobo)) return false;
   }
   if (quickFilters.backConnect) {
     if (!matchesBackConnect(mobo)) return false;

@@ -1,8 +1,6 @@
 <script lang="ts">
   import { modal } from '$lib/utils/modal';
   import { tick } from 'svelte';
-  import defaultFeatures from '$lib/data/features.json';
-  import defaultStructure from '$lib/data/structure.json';
   import { matchesFuzzyQuery } from '$lib/table_logic';
 
   export interface FeatureItem {
@@ -37,8 +35,8 @@
   }
 
   let {
-    features = defaultFeatures,
-    structure = defaultStructure,
+    features = [],
+    structure = [],
     activeColumnKeys = [],
     isOpen = false,
     replaceColumnKey = null,
@@ -59,8 +57,6 @@
   } = $props();
 
   // Use props or fallback to guarantee non-empty
-  let effectiveFeatures = $derived(features && features.length > 0 ? features : defaultFeatures);
-  let effectiveStructure = $derived(structure && structure.length > 0 ? structure : defaultStructure);
 
   let searchInput = $state<HTMLInputElement | null>(null);
   let searchQuery = $state('');
@@ -130,7 +126,7 @@
   // Build the hierarchical tree
   let treeCategories = $derived.by<TreeCategory[]>(() => {
     const list: TreeCategory[] = [];
-    const struct = effectiveStructure;
+    const struct = structure;
 
     for (const catNode of struct) {
       const catName: string = catNode.name || 'Other';

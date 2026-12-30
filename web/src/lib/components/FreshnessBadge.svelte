@@ -29,7 +29,7 @@
     style="font-size: 0.75rem; border-radius: 9999px; height: 26px;"
   >
     <i class="bi bi-clock-history text-info" style="font-size: 0.72rem;"></i>
-    <span>Built {formattedDate}</span>
+    <span>Updated {formattedDate}</span>
     <span class="badge bg-secondary-subtle text-secondary ms-0.5" style="font-size: 0.65rem;">{totalBoards} boards</span>
   </button>
 {/if}
@@ -75,21 +75,21 @@
                 <div class="fs-4 fw-bold text-light">{totalBoards}</div>
               </div>
               <div class="text-end">
-                <div class="small text-secondary">Site built</div>
+                <div class="small text-secondary">Last update</div>
                 <div class="small fw-semibold text-info">{formattedDate}</div>
               </div>
             </div>
 
             <div class="card bg-black border-secondary">
               <div class="card-header bg-dark-subtle border-secondary py-2 px-3 fw-bold text-light small d-flex justify-content-between">
-                <span>Changes in this build</span>
+                <span>Changes in the last update</span>
                 <span class="text-secondary">{stats.added_count} added, {stats.modified_count} updated</span>
               </div>
               <div class="card-body p-3">
                 {#if addedList.length === 0 && modifiedList.length === 0}
                   <p class="small text-secondary mb-0">
                     <i class="bi bi-check-circle-fill text-success me-1"></i>
-                    Nothing changed since the previous build.
+                    No boards changed.
                   </p>
                 {:else}
                   {#if addedList.length > 0}

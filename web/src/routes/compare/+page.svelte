@@ -6,13 +6,15 @@
   import { compareStore } from '$lib/stores/compare';
   import { currentId } from '$lib/utils/board_ids';
   import { parseNotesList, parseM2Generations, m2GenBadgeClass, m2GenLabel, bifurcationLabel, imageUrl } from '$lib/table_logic';
+  import layoutJson from '$lib/data/compare-layout.json';
   import ExportModal from '$lib/components/ExportModal.svelte';
   import SlotLayout from '$lib/components/SlotLayout.svelte';
   import BoardImageViewer from '$lib/components/BoardImageViewer.svelte';
 
   let { data } = $props();
   let allBoards = $derived(data.boards || []);
-  let layout = $derived(data.layout || []);
+
+  const layout: any[] = layoutJson;
 
   let hideIdentical = $state(false);
   let highlightDiffs = $state(true);
@@ -177,10 +179,6 @@
     if (!board) return '-';
 
     if (row.kind === 'custom') {
-      if (row.name === 'lan_controller') {
-        return String(board.typed?.lan_controllers || board.specs?.General?.Networking?.Ethernet?.LAN || board.specs?._scorecard?.lan_text || '-');
-      }
-      if (row.name === 'pcie_x16_electrical') return String(board.typed?.pcie_x16_lanes || board.specs?._scorecard?.pcie_x16_lanes || '-').replace(/\s*\(see note\)/gi, '');
       if (row.name === 'pcie_bifurcation') return bifurcationLabel(board) || '-';
       if (row.name === 'pcie_x16_total') return String(board.typed?.pcie_x16_total ?? board.specs?._scorecard?.pcie_x16_total ?? '-');
       if (row.name === 'pcie_x1x4_electrical') return String(board.typed?.pcie_x1x4_lanes || '-');
@@ -198,7 +196,7 @@
         return u.startsWith('http') ? u : '';
       }
       if (row.name === 'notes') return String(board.typed?.notes_details || board.specs?.Notes?.Details || '-');
-      if (row.name === 'io_image' || row.name === 'io_image_link') {
+      if (row.name === 'io_image') {
         const img = String(board.typed?.rear_io_image || board.specs?.['Rear I/O']?.['Rear I/O Image'] || '');
         return (img.startsWith('/') || img.startsWith('http')) ? img : '';
       }
@@ -389,6 +387,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>{comparedBoards.length ? comparedBoards.map((b: any) => b.model).join(' vs ') : 'Compare AM5 motherboards'}</title>
+</svelte:head>
+
 <svelte:window
   onclick={(e) => {
     const target = e.target as HTMLElement;
@@ -519,10 +521,6 @@
         >
           <i class="bi bi-box-arrow-up me-1"></i> Export
         </button>
-
-        <a href="/" class="btn btn-outline-primary btn-sm py-1 px-2" title="Browse full catalog on Directory">
-          <i class="bi bi-grid-3x3 me-1"></i> Catalog
-        </a>
       </div>
     </div>
   </div>
@@ -609,9 +607,6 @@
                       />
                     </button>
                   </div>
-                  {#if boardThumb && ioFull}
-                    <button type="button" class="btn btn-xs btn-outline-info px-2 py-0 mb-2" style="font-size: 0.68rem;" onclick={() => openImageModal(ioFull, `${board.brand} ${board.model}`, 'io')} title="Open Rear I/O image">Rear I/O image</button>
-                  {/if}
                 {:else}
                   <div class="mt-3"></div>
                 {/if}
@@ -712,6 +707,12 @@
                             </div>
                           {/if}
                         </div>
+                      {:else if scRow.id === 'wireless'}
+                        {@const note = board.specs?.General?.Networking?.Wireless_comment}
+                        <span>{scRow.get(board)}</span>
+                        {#if note}
+                          <i class="bi bi-info-circle text-info ms-1 cursor-help" style="font-size: 0.8em;" title={note}></i>
+                        {/if}
                       {:else if scRow.id === 'vrm'}
                         {@const phase = board.specs?._scorecard?.vrm_text || board.typed?.vrm_phases?.raw || '-'}
                         {@const vcore = board.specs?._scorecard?.vcore_text || board.typed?.vrm_vcore || ''}
@@ -937,19 +938,6 @@
                         title="Click to view full Rear I/O image"
                       >
                         <img src={val} alt="Rear I/O" style="max-height: 40px;" class="rounded hover-zoom" />
-                      </button>
-                    {:else}
-                      <span class="text-secondary">-</span>
-                    {/if}
-                  {:else if row.name === 'io_image_link'}
-                    {#if val}
-                      <button
-                        type="button"
-                        class="btn btn-xs btn-outline-info btn-sm py-0"
-                        onclick={() => openImageModal(val, `${board.brand} ${board.model}`, 'io')}
-                        title="Click to view full Rear I/O image"
-                      >
-                        <i class="bi bi-card-image me-1"></i> View Image
                       </button>
                     {:else}
                       <span class="text-secondary">-</span>

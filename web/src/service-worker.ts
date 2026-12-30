@@ -65,7 +65,6 @@ self.addEventListener('fetch', (event: FetchEvent) => {
     PRECACHE_ASSETS.includes(url.pathname) ||
     url.pathname.startsWith('/_app/immutable/') ||
     url.pathname.startsWith('/img/') ||
-    url.pathname.startsWith('/static/img/') ||
     url.pathname.startsWith('/fonts/') ||
     url.pathname === '/favicon.png' ||
     url.pathname === '/manifest.webmanifest';

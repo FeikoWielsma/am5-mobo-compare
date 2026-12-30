@@ -1,0 +1,497 @@
+[
+ {
+  "id": "scorecard",
+  "title": "Scorecard Summary",
+  "rows": [],
+  "children": []
+ },
+ {
+  "id": "general",
+  "title": "General",
+  "rows": [],
+  "children": [
+   {
+    "id": "general-market",
+    "title": "Market",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "Price (MSRP)",
+      "path": "general.market.amsrpusd"
+     },
+     {
+      "kind": "cell",
+      "label": "Release",
+      "path": "general.market.release",
+      "comment": "general.market.release_comment"
+     }
+    ]
+   },
+   {
+    "id": "general-memory",
+    "title": "Memory",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "RAM Slots",
+      "path": "general.memory.ram_slots"
+     },
+     {
+      "kind": "cell",
+      "label": "ECC Support",
+      "path": "general.memory.ecc_support",
+      "comment": "general.memory.ecc_support_comment"
+     },
+     {
+      "kind": "value",
+      "label": "Max Capacity",
+      "path": "general.memory.max_capacity"
+     }
+    ]
+   },
+   {
+    "id": "general-networking",
+    "title": "Networking",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "RJ-45 Ports",
+      "path": "general.networking.ethernet.rj45"
+     },
+     {
+      "kind": "value",
+      "label": "M.2 Wifi Access",
+      "path": "general.networking.m2_wifi_slot_easily_accessible"
+     }
+    ]
+   },
+   {
+    "id": "general-audio",
+    "title": "Audio",
+    "rows": [
+     {
+      "kind": "cell",
+      "label": "Jacks",
+      "path": "general.audio.audio_jacks",
+      "comment": "general.audio.audio_jacks_comment"
+     },
+     {
+      "kind": "value",
+      "label": "S/PDIF",
+      "path": "general.audio.spdif"
+     }
+    ]
+   },
+   {
+    "id": "general-buttons",
+    "title": "Buttons",
+    "rows": [
+     {
+      "kind": "cell",
+      "label": "BIOS Flash",
+      "path": "general.buttons.bios_flash",
+      "comment": "general.buttons.bios_flash_comment"
+     },
+     {
+      "kind": "cell",
+      "label": "Clear CMOS",
+      "path": "general.buttons.clear_cmos",
+      "comment": "general.buttons.clear_cmos_comment"
+     },
+     {
+      "kind": "value",
+      "label": "Misc",
+      "path": "general.buttons.misc"
+     },
+     {
+      "kind": "cell",
+      "label": "Power",
+      "path": "general.buttons.power",
+      "comment": "general.buttons.power_comment"
+     },
+     {
+      "kind": "cell",
+      "label": "Reset",
+      "path": "general.buttons.reset",
+      "comment": "general.buttons.reset_comment"
+     }
+    ]
+   },
+   {
+    "id": "general-physical",
+    "title": "Physical",
+    "rows": [
+     {
+      "kind": "cell",
+      "label": "PCB Layers",
+      "path": "general.physical.pcb_layers",
+      "comment": "general.physical.pcb_layers_comment"
+     },
+     {
+      "kind": "value",
+      "label": "Backplate",
+      "path": "general.physical.pcb_backplate"
+     },
+     {
+      "kind": "cell",
+      "label": "External BCLK",
+      "path": "general.physical.external_bclk",
+      "comment": "general.physical.external_bclk_comment"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "power",
+  "title": "Power",
+  "rows": [],
+  "children": [
+   {
+    "id": "power-vrm",
+    "title": "VRM Configuration",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "VRM Fans",
+      "path": "power.vrm_configuration.vrm_pch_m2_fans"
+     },
+     {
+      "kind": "value",
+      "label": "Heatsink",
+      "path": "power.vrm_configuration.mos_hs"
+     }
+    ]
+   },
+   {
+    "id": "power-connectors",
+    "title": "Connectors",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "EPS 12V",
+      "path": "power.connectors.eps12v_config"
+     },
+     {
+      "kind": "cell",
+      "label": "PCIe Power",
+      "path": "power.connectors.pcie",
+      "comment": "power.connectors.pcie_comment"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "internal",
+  "title": "Internal Headers & Features",
+  "rows": [],
+  "children": [
+   {
+    "id": "internal-fans",
+    "title": "Fans and RGB",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "RGB 12V (4-pin)",
+      "path": "internal_headers_features.fans_and_rgb.4pin_rgb_12v"
+     },
+     {
+      "kind": "value",
+      "label": "Super I/O",
+      "path": "internal_headers_features.fans_and_rgb.super_io_controllers"
+     }
+    ]
+   },
+   {
+    "id": "internal-legacy",
+    "title": "Legacy",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "COM Header",
+      "path": "internal_headers_features.legacy.com_header"
+     },
+     {
+      "kind": "value",
+      "label": "LPT Header",
+      "path": "internal_headers_features.legacy.lpt_header"
+     }
+    ]
+   },
+   {
+    "id": "internal-features",
+    "title": "Features",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "M.2 Heatsink Slots",
+      "path": "internal_headers_features.features.m2_heatsink_slot_s"
+     },
+     {
+      "kind": "value",
+      "label": "SPI TPM",
+      "path": "internal_headers_features.features.spi_tpm_header"
+     },
+     {
+      "kind": "value",
+      "label": "BIOS Chip",
+      "path": "internal_headers_features.features.bios_chip"
+     },
+     {
+      "kind": "value",
+      "label": "1st PCIe Release",
+      "path": "internal_headers_features.features.1st_pcie_x16_release_feature"
+     },
+     {
+      "kind": "value",
+      "label": "Debug LED",
+      "path": "internal_headers_features.features.debug_features"
+     }
+    ]
+   },
+   {
+    "id": "internal-usb",
+    "title": "USB / Thunderbolt",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-symbol usb-icon usb-20\"></i> USB 2.0 Header",
+      "path": "internal_headers_features.usbthunderbolt.usb_20_header"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-symbol usb-icon usb-30\"></i> USB 3.0 Header",
+      "path": "internal_headers_features.usbthunderbolt.usb_30_header"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-thunderbolt usb-icon usb-tb\"></i> TB Header",
+      "path": "internal_headers_features.usbthunderbolt.tb_header_appearance_varies"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rear-io",
+  "title": "Rear I/O",
+  "rows": [
+   {
+    "kind": "custom",
+    "name": "io_image",
+    "label": "I/O Image"
+   }
+  ],
+  "children": [
+   {
+    "id": "rear-io-legacy",
+    "title": "Legacy",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "PS/2",
+      "path": "rear_io.legacy.ps2"
+     }
+    ]
+   },
+   {
+    "id": "rear-io-usb",
+    "title": "USB",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-symbol usb-icon usb-20\"></i> Type A 2.0",
+      "path": "rear_io.usb.type_a.20"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-symbol usb-icon usb-5g\"></i> Type A 5Gbps",
+      "path": "rear_io.usb.type_a.32g1_5gbps"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-symbol usb-icon usb-10g\"></i> Type A 10Gbps",
+      "path": "rear_io.usb.type_a.32g2_10gbps"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-c usb-icon usb-5g\"></i> Type C 5Gbps",
+      "path": "rear_io.usb.type_c.32g1_5gbps"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-c usb-icon usb-10g\"></i> Type C 10Gbps",
+      "path": "rear_io.usb.type_c.32g2_10gbps"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-usb-c usb-icon usb-20g\"></i> Type C 20Gbps",
+      "path": "rear_io.usb.type_c.32g2x2_20gbps"
+     },
+     {
+      "kind": "value",
+      "label": "<i class=\"bi bi-thunderbolt usb-icon usb-40g\"></i> USB4 40Gbps",
+      "path": "rear_io.usb.type_c.usb4_40gbps"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "video",
+  "title": "Video Outputs",
+  "rows": [],
+  "children": [
+   {
+    "id": "video-modern",
+    "title": "Modern",
+    "rows": [
+     {
+      "kind": "cell",
+      "label": "Internal",
+      "path": "video_outs.modern.internal",
+      "comment": "video_outs.modern.internal_comment"
+     },
+     {
+      "kind": "value",
+      "label": "USB-C (DP Alt)",
+      "path": "video_outs.modern.usbc_dp_altmode"
+     },
+     {
+      "kind": "cell",
+      "label": "HDMI",
+      "path": "video_outs.modern.hdmi",
+      "comment": "video_outs.modern.hdmi_comment"
+     },
+     {
+      "kind": "cell",
+      "label": "DisplayPort",
+      "path": "video_outs.modern.dp",
+      "comment": "video_outs.modern.dp_comment"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "expansion",
+  "title": "Expansion",
+  "rows": [],
+  "children": [
+   {
+    "id": "expansion-pcie",
+    "title": "PCIe Slots",
+    "rows": [
+     {
+      "kind": "custom",
+      "name": "pcie_bifurcation",
+      "label": "PCIe Bifurcation"
+     },
+     {
+      "kind": "custom",
+      "name": "pcie_x16_total",
+      "label": "x16 Total"
+     },
+     {
+      "kind": "custom",
+      "name": "pcie_x1x4_electrical",
+      "label": "x1/x4 Electrical"
+     },
+     {
+      "kind": "value",
+      "label": "x1/x4 Total",
+      "path": "expansion.pcie_slots.physical_x1x4.total"
+     },
+     {
+      "kind": "custom",
+      "name": "pcie_total_slots",
+      "label": "Total Slots"
+     },
+     {
+      "kind": "custom",
+      "name": "pcie_slot_layout",
+      "label": "Slot Layout"
+     }
+    ]
+   },
+   {
+    "id": "expansion-storage",
+    "title": "Storage",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "SATA",
+      "path": "expansion.storage.sata"
+     },
+     {
+      "kind": "custom",
+      "name": "m2_m",
+      "label": "M.2 (M)"
+     },
+     {
+      "kind": "value",
+      "label": "AIC",
+      "path": "expansion.storage.pcie_storage.aic"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "meta",
+  "title": "Board Info",
+  "rows": [],
+  "children": [
+   {
+    "id": "meta-links",
+    "title": "Links",
+    "rows": [
+     {
+      "kind": "custom",
+      "name": "website",
+      "label": "Website"
+     }
+    ]
+   },
+   {
+    "id": "meta-colors",
+    "title": "Colors",
+    "rows": [
+     {
+      "kind": "value",
+      "label": "Heatsink Primary",
+      "path": "color.heatsink.primary"
+     },
+     {
+      "kind": "value",
+      "label": "Heatsink Accent",
+      "path": "color.heatsink.textaccent"
+     },
+     {
+      "kind": "value",
+      "label": "PCB Accent",
+      "path": "color.pcb.accent"
+     },
+     {
+      "kind": "value",
+      "label": "PCB Primary",
+      "path": "color.pcb.primary"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "notes",
+  "title": "Notes",
+  "rows": [
+   {
+    "kind": "custom",
+    "name": "notes",
+    "label": "Lane-Sharing / Bifurcation"
+   }
+  ],
+  "children": []
+ }
+]
